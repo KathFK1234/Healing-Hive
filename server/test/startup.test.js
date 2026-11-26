@@ -74,3 +74,34 @@ test("every start command runs node directly with the same memory limits", () =>
     assert.equal(flags[1], flags[0]);
     assert.equal(flags[2], flags[0]);
 });
+
+// Railway reads .railway/railway.ts only when someone runs `railway config
+// apply`, so a typo there shows up at the next apply, as failed deploys.
+// Hold every setting to what it must be, and to what the server has. #202
+test("the Railway settings file keeps the API's deploy settings", () => {
+    const root = new URL("../../", import.meta.url);
+    const read = (path) => readFileSync(new URL(path, root), "utf8");
+    const file = read(".railway/railway.ts");
+    const setting = (pattern) => file.match(pattern)?.[1];
+
+    // The health check calls a real route (routes are mounted under /api/v1),
+    // and only the API is built
+    assert.equal(setting(/^\s*healthcheck: "([^"]+)",$/m), "/api/v1/health");
+    assert.match(read("server/src/app.js"), /app\.use\("\/api\/v1", routes\)/);
+    assert.match(read("server/src/routes.js"), /router\.get\("\/health",/);
+    assert.equal(setting(/^\s*healthcheckTimeout: (\d+),$/m), "60");
+    assert.match(setting(/buildCommand: "([^"]+)"/), /^echo 'API only/);
+
+    // The pre-deploy seed names a real script of the server workspace
+    assert.equal(setting(/^\s*preDeploy: "([^"]+)",$/m), "npm run seed -w server");
+    const serverScripts = JSON.parse(read("server/package.json")).scripts;
+    assert.ok(serverScripts.seed, "server/package.json has a seed script");
+
+    // Restarts, draining, no variables, and only this service
+    assert.equal(setting(/restartPolicyType: "([A-Z_]+)"/), "ON_FAILURE");
+    assert.equal(setting(/restartPolicyMaxRetries: (\d+)/), "10");
+    assert.equal(setting(/drainingSeconds: (\d+)/), "75");
+    assert.match(file, /variables: \{ managed: false \}/);
+    assert.match(file, /^export const partial = "[a-zA-Z0-9._-]{1,64}";$/m);
+    assert.equal(file.match(/\bservice\(/g)?.length, 1, "manages one service");
+});
