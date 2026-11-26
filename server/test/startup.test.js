@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-// The seed runs before every deploy (railway.json preDeployCommand), so what
+// The seed runs before every deploy (preDeploy in .railway/railway.ts), so what
 // it prints when it cannot start is what the host's Deploy Logs show.
 const serverDir = fileURLToPath(new URL("..", import.meta.url));
 
@@ -50,11 +50,16 @@ test("Railway's MONGO_URL is used when MONGO_URI is not set", () => {
 // with a heap limit sized for the API (V8's default follows the machine's
 // memory, so the heap grows far past the ~35 MB the API keeps live). #197
 test("every start command runs node directly with the same memory limits", () => {
-    const read = (path) => JSON.parse(readFileSync(new URL(path, new URL("../", import.meta.url)), "utf8"));
+    const text = (path) => readFileSync(new URL(path, new URL("../", import.meta.url)), "utf8");
+    const read = (path) => JSON.parse(text(path));
+    // Railway's start command lives in .railway/railway.ts (#155), written as
+    // `start: "<command>",` on the API service.
+    const railway = text("../.railway/railway.ts").match(/^\s*start: "([^"]+)",$/m);
+    assert.ok(railway, ".railway/railway.ts sets the API's start command");
     // Railway and the root script run from the repository root, the server's
     // own script from server/: each must name the entry file from where it runs.
     const commands = [
-        [read("../railway.json").deploy.startCommand, "server/src/server.js"],
+        [railway[1], "server/src/server.js"],
         [read("../package.json").scripts.start, "server/src/server.js"],
         [read("package.json").scripts.start, "src/server.js"],
     ];
