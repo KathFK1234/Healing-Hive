@@ -9,12 +9,19 @@ let api;
 let provider;
 // What the provider answers: an error unless a test sets a message
 let answer = null;
+// The last request the provider got: { headers, body }
+let received = null;
 before(async () => {
     api = await start();
     // A provider that turns every request away
     provider = http.createServer((req, res) => {
-        if (answer) return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(answer));
-        res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "no" } }));
+        let raw = "";
+        req.on("data", (chunk) => { raw += chunk; });
+        req.on("end", () => {
+            received = { headers: req.headers, body: JSON.parse(raw || "{}") };
+            if (answer) return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(answer));
+            res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "no" } }));
+        });
     });
     await new Promise((resolve) => provider.listen(0, "127.0.0.1", resolve));
     process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${provider.address().port}`;
@@ -27,7 +34,26 @@ after(async () => {
 });
 beforeEach(async () => {
     answer = null;
+    received = null;
     await reset();
+});
+
+// What the SDK sends on the companion's behalf. A new SDK major can change the
+// API version or how the key is sent, so hold them here.
+test("the companion asks Claude with the current API version, the key, and its safety fallback", async () => {
+    answer = { id: "msg_1", type: "message", role: "assistant", model: "m", content: [{ type: "text", text: "I'm here." }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } };
+    const person = await signUp(api);
+    const reply = await api.post("/api/v1/ai/messages").set(person.auth).send({ message: "I had a long day" });
+    assert.equal(reply.status, 201);
+    assert.equal(reply.body.reply.message, "I'm here.");
+    assert.equal(received.headers["anthropic-version"], "2026-10-21");
+    assert.equal(received.headers.authorization, "Bearer test-key");
+    assert.match(received.headers["anthropic-beta"], /server-side-fallback-2026-07-01/);
+    assert.equal(received.body.model, env.AI_MODEL);
+    assert.equal(received.body.fallbacks, "default");
+    assert.deepEqual(received.body.output_config, { effort: "low" });
+    assert.equal(received.body.messages.at(-1).content, "I had a long day");
+    for (const removed of ["temperature", "top_p", "top_k"]) assert.ok(!(removed in received.body), `no ${removed}`);
 });
 
 test("a crisis message still gets the safety reply when the AI provider fails", async () => {
