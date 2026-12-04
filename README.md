@@ -79,7 +79,7 @@ The web app and the API are hosted separately:
 
 #### Railway settings live in `.railway/railway.ts`
 
-Railway stops reading `railway.json` ("Config as Code") on 2026-12-01. The API's settings moved to [Infrastructure as Code](https://docs.railway.com/infrastructure-as-code) on 2026-11-26 (#155): `.railway/railway.ts`, which the [Railway CLI](https://docs.railway.com/cli/config) applies when you run it, **not at deploy time**. A push only redeploys the code; a changed setting reaches Railway when someone runs `railway config apply`. The file sets, on the "Healing Hive repo" service only:
+Railway stops reading `railway.json` ("Config as Code") on 2026-12-01. The API's settings moved to [Infrastructure as Code](https://docs.railway.com/infrastructure-as-code) on 2026-11-26 (#155): `.railway/railway.ts`, which the [Railway CLI](https://docs.railway.com/cli/config) applies when you run it, **not at deploy time**. A push only redeploys the code; a changed setting reaches Railway when someone runs `railway config apply`. The file sets, on the "Healing Hive repo" service (the API):
 
 | Setting | Value | Without it |
 | --- | --- | --- |
@@ -91,7 +91,16 @@ Railway stops reading `railway.json` ("Config as Code") on 2026-12-01. The API's
 | Restart policy | `ON_FAILURE`, up to `10` restarts | Railway's default, the same |
 | Draining time | `75` seconds | Railway's default |
 
-It sets no variables (`variables: { managed: false }`: `JWT_SECRET`, the database password and API keys stay in Railway's Variables), and it is a *partial* (`export const partial = "Healing-Hive"`): it manages only this service, never the MongoDB service or its volume.
+It also holds the **MongoDB service's start command** (#213), its image's own command plus memory settings. Memory is most of what the database costs on Railway:
+
+| Setting | Why |
+| --- | --- |
+| `--wiredTigerEngineConfigString session_max=1000` | WiredTiger otherwise sets aside memory for ~33,000 sessions at start (about 50 MB of 175). Sessions follow operations that are running, not connections: 770 connections at once used 54. |
+| `--maxConns 500` | Keeps even a flood of busy connections under those 1,000 sessions. The API uses at most 10 (its pool), twice that during a deploy. |
+| `--wiredTigerCacheSizeGB 0.25` | The smallest cache allowed. Without it the cache may grow to half the container's memory as data grows. |
+| `--setParameter diagnosticDataCollectionEnabled=false` | Railway's template already had it: no diagnostic data files. |
+
+It sets no variables (`variables: { managed: false }`: `JWT_SECRET`, the database password and API keys stay in Railway's Variables), and it is a *partial* (`export const partial = "Healing-Hive"`): it manages the API, the MongoDB service and its volume, nothing else in the project. **Never take the MongoDB service or `mongodb-volume` out of the file**: the next plan would then destroy them (a test checks they stay).
 
 To change a setting: edit the file, then from the repository root, with the CLI (5.71 or later) signed in and linked (`railway link`: project "Healing Hive", environment "production", service "Healing Hive repo"):
 

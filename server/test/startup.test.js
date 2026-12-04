@@ -104,4 +104,21 @@ test("the Railway settings file keeps the API's deploy settings", () => {
     assert.match(file, /variables: \{ managed: false \}/);
     assert.match(file, /^export const partial = "[a-zA-Z0-9._-]{1,64}";$/m);
     assert.equal(file.match(/\bservice\(/g)?.length, 1, "manages one service");
+
+    // The database and its volume stay in the file: once this partial owns
+    // them, leaving one out makes the next plan destroy it. #213
+    assert.match(file, /^\s*resources: \[MongoDB, HealingHiveRepo, mongodbVolume\],$/m);
+    assert.match(file, /= mongo\("MongoDB", /);
+    assert.match(file, /= volume\("mongodb-volume", \{.*sizeMB: 5000 \}\);/);
+    // Its start command keeps the image's entrypoint, listens on the private
+    // network, and keeps every memory setting
+    const mongod = setting(/startCommand: "(docker-entrypoint\.sh mongod [^"]+)"/);
+    assert.ok(mongod, "the MongoDB start command runs mongod through the image's entrypoint");
+    for (const flag of [
+        "--ipv6 --bind_ip ::,0.0.0.0",
+        "--setParameter diagnosticDataCollectionEnabled=false",
+        "--wiredTigerCacheSizeGB 0.25",
+        "--wiredTigerEngineConfigString session_max=1000",
+        "--maxConns 500",
+    ]) assert.ok(mongod.includes(flag), `MongoDB starts with ${flag}`);
 });

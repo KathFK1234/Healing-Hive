@@ -1,9 +1,22 @@
-import { defineRailway, github, project, service } from "railway/iac";
+import { defineRailway, github, mongo, project, service, volume } from "railway/iac";
 // This repository manages only its own resources in the environment. Other
 // repositories export their own partial name.
 // See https://docs.railway.com/infrastructure-as-code#multi-repo-projects
 export const partial = "Healing-Hive";
 export default defineRailway(() => {
+  // The database and its volume belong to this partial too (#213), so its
+  // memory settings live here. Never take either out of this file: the next
+  // plan would then destroy them (apply refuses without --confirm-destructive).
+  // Memory is most of what the database costs. WiredTiger otherwise sets aside
+  // memory for ~33,000 sessions at start (about 50 MB); 1,000 is far more than
+  // the API's 10 pooled connections need, and maxConns 500 keeps even a flood of
+  // busy connections under it. The cache cap (0.25 GB, the smallest allowed)
+  // stops the cache growing toward half the container as data grows.
+  const MongoDB = mongo("MongoDB", { region: "europe-west4-drams3a" });
+  MongoDB.deploy = { startCommand: "docker-entrypoint.sh mongod --ipv6 --bind_ip ::,0.0.0.0 --setParameter diagnosticDataCollectionEnabled=false --wiredTigerCacheSizeGB 0.25 --wiredTigerEngineConfigString session_max=1000 --maxConns 500" };
+  MongoDB.networking = { privateNetworkEndpoint: "mongodb" };
+  const mongodbVolume = volume("mongodb-volume", { alerts: { usage: { "100": {}, "80": {}, "95": {} } }, allowOnlineResize: true, region: "europe-west4-drams3a", sizeMB: 5000 });
+
   const HealingHiveRepo = service("Healing Hive repo", {
     source: github("KathFK1234/Healing-Hive", { branch: "main", checkSuites: false, rootDirectory: "/" }),
     build: { buildCommand: "echo 'API only: the web app is published to GitHub Pages'", buildEnvironment: "V3", builder: "RAILPACK" },
@@ -21,6 +34,6 @@ export default defineRailway(() => {
 
   return project("Healing Hive", {
     variables: { managed: false },
-    resources: [HealingHiveRepo],
+    resources: [MongoDB, HealingHiveRepo, mongodbVolume],
   });
 });
