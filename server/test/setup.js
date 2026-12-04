@@ -20,6 +20,9 @@ export async function start() {
     return request(createApp());
 }
 
+// The in-memory database's address, for tests that connect again themselves
+export const databaseUri = () => mongo.getUri();
+
 export async function stop() {
     await disconnectDb();
     await mongo.stop();

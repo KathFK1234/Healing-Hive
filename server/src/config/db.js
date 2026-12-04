@@ -64,3 +64,55 @@ export async function reportIndexFailures(models = mongoose.models, log = consol
 export async function disconnectDb() {
     await mongoose.disconnect();
 }
+
+// Railway puts a service to sleep after 10 minutes without outbound traffic
+// and wakes it on the next request, which costs nothing while it sleeps. The
+// driver checks the database every 10 seconds, so neither the API nor the
+// database would ever be quiet. So after `idleMs` with no request in flight,
+// close the connection; the next request opens it again before it is handled.
+// Returns the middleware, and `stop` to end the timer. #218
+export function closeWhenIdle({ idleMs = 10 * 60 * 1000, checkEveryMs = 60 * 1000, connect = () => connectDb(), log = console.log } = {}) {
+    let lastUse = Date.now();
+    let inFlight = 0;
+    let closing = null;
+    let opening = null;
+
+    const timer = setInterval(() => {
+        if (closing || inFlight > 0 || Date.now() - lastUse < idleMs) return;
+        if (mongoose.connection.readyState !== mongoose.ConnectionStates.connected) return;
+        closing = mongoose.disconnect()
+            .then(() => log("Database connection closed while idle"))
+            .catch((err) => log(`Database connection could not be closed: ${err.message}`))
+            .finally(() => { closing = null; });
+    }, checkEveryMs);
+    timer.unref();
+
+    const middleware = async (req, res, next) => {
+        inFlight++;
+        lastUse = Date.now();
+        let done = false;
+        const finish = () => {
+            if (done) return;
+            done = true;
+            inFlight--;
+            lastUse = Date.now();
+        };
+        res.on("finish", finish);
+        res.on("close", finish);
+        try {
+            if (closing) await closing;
+            // Requests that arrive together all wait for the same opening
+            if (!opening && mongoose.connection.readyState === mongoose.ConnectionStates.disconnected) {
+                opening = connect().finally(() => { opening = null; });
+            }
+            if (opening) await opening;
+        } catch (err) {
+            // Carry on: the route answers as it does when the database is
+            // down (health says so, the rest give the usual error)
+            log(`Database could not be reached again: ${err.message}`);
+        }
+        next();
+    };
+
+    return { middleware, stop: () => clearInterval(timer) };
+}

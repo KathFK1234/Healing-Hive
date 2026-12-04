@@ -6,7 +6,9 @@ import routes from "./routes.js";
 import { notFound, errorHandler } from "./middleware/error.js";
 
 // Builds the Express app without starting it, so tests can drive it directly.
-export function createApp() {
+// `database` is the middleware that opens the database connection again when
+// it was closed while idle (the running server passes it; tests don't).
+export function createApp({ database } = {}) {
     const app = express();
 
     // Behind a host's proxy (Render, Railway, nginx) the real client address is
@@ -25,6 +27,8 @@ export function createApp() {
         if (req.headers.authorization) res.set("Cache-Control", "no-store");
         next();
     });
+
+    if (database) app.use(database);
 
     // Routes. Versioned so the API can change later without breaking old clients.
     app.use("/api/v1", routes);
