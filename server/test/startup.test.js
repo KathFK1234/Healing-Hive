@@ -101,6 +101,9 @@ test("the Railway settings file keeps the API's deploy settings", () => {
     assert.equal(setting(/restartPolicyType: "([A-Z_]+)"/), "ON_FAILURE");
     assert.equal(setting(/restartPolicyMaxRetries: (\d+)/), "10");
     assert.equal(setting(/drainingSeconds: (\d+)/), "75");
+    // Both services sleep when idle; the API lets go of the database (#218, #219)
+    assert.equal(file.match(/sleepApplication: true/g)?.length, 2, "the API and MongoDB sleep when idle");
+    assert.match(read("server/src/server.js"), /closeWhenIdle\(\)/);
     assert.match(file, /variables: \{ managed: false \}/);
     assert.match(file, /^export const partial = "[a-zA-Z0-9._-]{1,64}";$/m);
     assert.equal(file.match(/\bservice\(/g)?.length, 1, "manages one service");

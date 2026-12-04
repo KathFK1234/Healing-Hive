@@ -90,6 +90,7 @@ Railway stopped reading `railway.json` ("Config as Code") on 2026-12-01. The API
 | Healthcheck timeout | `60` seconds | Railway's default, 300 |
 | Restart policy | `ON_FAILURE`, up to `10` restarts | Railway's default, the same |
 | Draining time | `75` seconds | Railway's default |
+| Sleep when idle | on | The API runs all day for few visitors. With it, Railway stops the API and the database after 10 minutes without traffic (the API closes its database connection after 10 quiet minutes) and starts them again on the next request, which waits a few seconds. The Help page and crisis numbers are part of the web app and never wait. |
 
 It also holds the **MongoDB service's start command** (#213), its image's own command plus memory settings. Memory is most of what the database costs on Railway:
 
