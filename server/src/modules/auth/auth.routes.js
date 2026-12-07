@@ -53,11 +53,17 @@ const password = z.string()
     .refine((value) => Buffer.byteLength(value, "utf8") <= 72, "Use a password of at most 72 characters");
 const phone = z.string().trim().regex(/^\+?[\d\s-]{9,15}$/, "Enter a valid phone number");
 
+// Sign-up needs an explicit yes to the privacy notice: what people share here
+// includes health information, which Kenya's Data Protection Act 2019 only
+// lets us hold with consent.
+const consent = z.literal(true, { error: "Please read the privacy notice and tick the box to agree to it" });
+
 const registerSchema = z.object({
     fullName: z.string().trim().min(2, "Enter your name").max(80),
     email,
     password,
     phone: phone.optional(),
+    consent,
 });
 
 // A professional's account details plus their application, sent together.
@@ -116,6 +122,7 @@ router.patch("/me", authenticate, validate({ body: profileSchema }), authControl
 router.get("/me/data", authenticate, exportLimiter, authController.exportMyData);
 // POST, not DELETE: it carries the password, and some proxies drop DELETE bodies
 router.post("/me/delete", authenticate, authLimiter, validate({ body: deleteSchema }), authController.deleteMe);
+router.post("/me/consent", authenticate, validate({ body: z.object({ consent }) }), authController.giveConsent);
 router.post("/change-password", authenticate, authLimiter, validate({ body: passwordSchema }), authController.changePassword);
 
 export default router;

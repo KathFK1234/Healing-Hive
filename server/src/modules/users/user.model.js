@@ -2,6 +2,11 @@ import mongoose from "mongoose";
 
 export const ROLES = ["user", "therapist", "peer", "institution", "admin"];
 
+// The privacy notice's version (its date). Change it whenever the notice in
+// client/src/pages/Privacy.jsx changes in a way people must agree to again:
+// everyone whose consent is for an older version is asked once more.
+export const PRIVACY_VERSION = "2026-12-07";
+
 const userSchema = new mongoose.Schema({
     fullName: {
         type: String,
@@ -52,6 +57,15 @@ const userSchema = new mongoose.Schema({
         type: String,
         default: "English"
     },
+    // Agreement to the privacy notice: which version, and when. Required at
+    // sign-up; accounts from before the notice are asked when they next sign in.
+    consent: {
+        type: {
+            _id: false,
+            version: String,
+            at: Date
+        }
+    },
     savedNuggets: [{
         type: mongoose.Schema.Types.ObjectId,
         ref: "Nugget"
@@ -67,6 +81,7 @@ userSchema.set("toJSON", {
         delete ret.passwordReset;
         delete ret.passwordChangedAt;
         delete ret.__v;
+        ret.needsConsent = ret.consent?.version !== PRIVACY_VERSION;
         return ret;
     },
 });

@@ -4,6 +4,7 @@ import { homePath } from '@/lib/roles';
 import { Spinner, ErrorState } from '@/components/ui';
 import { AppLayout } from './AppLayout';
 import { PublicLayout } from './PublicLayout';
+import { ConsentGate } from './ConsentGate';
 import { ServiceUnavailable } from './ServiceNotice';
 import { isOutage } from '@/lib/apiError';
 
@@ -29,7 +30,8 @@ export function Protected({ roles, allow }) {
         ? <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
         : (roles && !roles.includes(user.role)) || (allow && !allow(user))
           ? <Navigate to={homePath(user)} replace />
-          : <AppLayout><Outlet /></AppLayout>}
+          // Settings stays open, so someone can download or delete instead of agreeing
+          : <AppLayout>{user.needsConsent && location.pathname !== '/settings' ? <ConsentGate /> : <Outlet />}</AppLayout>}
     </AuthGate>
   );
 }

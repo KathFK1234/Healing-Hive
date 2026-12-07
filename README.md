@@ -164,7 +164,11 @@ To add a feature: create a folder in `server/src/modules/`, mount its routes in 
 - **Reminder delivery by SMS or email.** Reminders are saved and shown in the app. Sending them needs Africa's Talking credentials and a scheduled job.
 - **A built-in call room.** Sessions happen on Google Meet, the professional's own link, or Jitsi. Note that Jitsi's free service asks whoever opens a room first to sign in with a Google or GitHub account.
 - **Changing your email address**, and confirming an email address at sign-up.
-- A **privacy notice with consent at sign-up**. Needed before real users: Kenya's Data Protection Act 2019 covers this kind of health-related data.
+## Privacy notice and consent
+
+The privacy notice is at `/privacy` (`client/src/pages/Privacy.jsx`), linked from the public footer, both sign-up forms and Settings. It says what is kept, why, who can see it, where it is stored (Railway in the Netherlands) and which services outside Kenya receive what (Anthropic, Brevo, Google, Jitsi), how long, and how to download or delete.
+
+Signing up needs a ticked "I agree" box; the server refuses a sign-up without it and stores the notice's version and the time (`consent` on the user). When the notice changes in a way people must agree to again, change `PRIVACY_VERSION` in `server/src/modules/users/user.model.js` and `PRIVACY_DATE` in the page together: everyone is then asked once more, on a page that replaces the signed-in app until they agree (Help, the notice and Settings stay open, so someone can download or delete instead).
 
 ## Downloading your data and deleting an account
 
@@ -179,6 +183,7 @@ Settings has **Download my data** (a JSON file of everything kept about the pers
 
 - **Verify every crisis number** in `server/src/utils/crisis.js` and `client/src/lib/crisis.js` (the two lists must match), and re-check them regularly.
 - Watch the API from outside. Railway checks `/api/v1/health` only while a deploy starts, never afterwards, so if the API or its database goes down later nothing raises an alarm. Point an uptime monitor at `https://<your Railway domain>/api/v1/health` (it answers 503 when the database is unreachable), for example Railway's Uptime Kuma template or any uptime service, and have it alert you.
+- Have the privacy notice (`client/src/pages/Privacy.jsx`) checked by a lawyer, and add who runs Healing Hive (the data controller), a contact address for privacy questions, whether registration with Kenya's Office of the Data Protection Commissioner applies, and what applies to people under 18.
 - Know where the data lives. Railway has no region in Africa (only the USA, the Netherlands and Singapore), so journals, mood check-ins, chats and session records are stored outside Kenya. Check which region the API and MongoDB services use (each service's Settings), say so in the privacy notice, and have the legal check confirm that sending health data abroad meets Kenya's Data Protection Act 2019. Three more services outside Kenya receive personal data once they are switched on, so the privacy notice and the legal check need them too: **Anthropic** (the AI companion: each reply sends the person's chat history, which can hold health details and crisis messages), **Brevo** (names, email addresses and the text of each email, such as session times and the institution that invited someone) and **Google Calendar** (the client's email address and the session time go into the professional's calendar).
 - Turn on database backups, and try a restore once. People's journals, sessions and certificates live only in MongoDB.
 - Add your own domain as a Brevo sender. A Gmail `MAIL_FROM` works, but without the domain's DKIM and DMARC records password reset emails can land in spam.

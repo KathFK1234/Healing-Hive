@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Button, Field, Input } from '@/components/ui';
 import { AuthShell } from '@/components/AuthShell';
 import { PasswordInput } from '@/components/PasswordInput';
+import { ConsentCheckbox } from '@/components/ConsentCheckbox';
 import { ProfessionalForm } from '@/components/ProfessionalForm';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
@@ -25,7 +26,7 @@ const ProfessionalSignup = () => {
   const { registerProfessional } = useAuth();
   const [step, setStep] = useState(0);
   const [type, setType] = useState(null);
-  const [account, setAccount] = useState({ fullName: '', email: '', phone: '', password: '' });
+  const [account, setAccount] = useState({ fullName: '', email: '', phone: '', password: '', consent: false });
   const set = (key) => (event) => setAccount({ ...account, [key]: event.target.value });
 
   // On success the route guard notices the signed-in applicant and takes them
@@ -34,13 +35,13 @@ const ProfessionalSignup = () => {
     mutationFn: (application) => registerProfessional({ ...account, application }),
     // Account problems (an email already in use, say) are fixed on step 2
     onError: (error) => {
-      const accountFields = ['fullName', 'email', 'phone', 'password'];
+      const accountFields = ['fullName', 'email', 'phone', 'password', 'consent'];
       if (error.status === 409 || error.details?.some((detail) => accountFields.includes(detail.field))) setStep(1);
     },
   });
 
   const fieldError = (name) => mutation.error?.details?.find((detail) => detail.field === name)?.message;
-  const accountReady = account.fullName.trim().length > 1 && /\S+@\S+\.\S+/.test(account.email) && account.phone.trim().length >= 9 && account.password.length >= 8;
+  const accountReady = account.fullName.trim().length > 1 && /\S+@\S+\.\S+/.test(account.email) && account.phone.trim().length >= 9 && account.password.length >= 8 && account.consent;
   const isInstitution = type === 'institution';
 
   return (
@@ -112,6 +113,7 @@ const ProfessionalSignup = () => {
           <Field label="Password" hint="At least 8 characters." error={fieldError('password')}>
             {(field) => <PasswordInput {...field} autoComplete="new-password" required minLength={8} value={account.password} onChange={set('password')} />}
           </Field>
+          <ConsentCheckbox checked={account.consent} onChange={(consent) => setAccount({ ...account, consent })} error={fieldError('consent')} />
           <div className="flex flex-wrap gap-3 pt-2">
             <Button variant="outline" size="lg" onClick={() => setStep(0)}>Back</Button>
             <Button type="submit" size="lg" disabled={!accountReady}>Continue</Button>

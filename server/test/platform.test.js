@@ -59,7 +59,7 @@ test("password reset works once, by emailed link, and never reveals who has an a
 
 test("professionals sign up and apply in one step", async () => {
     const admin = await makeAdmin(api);
-    const details = { fullName: "Dr. Achieng Otieno", email: "achieng@example.com", password: "a-good-password-1", phone: "0712 345 678" };
+    const details = { fullName: "Dr. Achieng Otieno", email: "achieng@example.com", password: "a-good-password-1", phone: "0712 345 678", consent: true };
 
     // a therapist without a licence number is refused, and no half-made account is left behind
     const refused = await api.post("/api/v1/auth/register-professional").send({ ...details, application: { type: "therapist" } });
@@ -261,7 +261,7 @@ test("an institution invites professionals, who must accept, and sees numbers bu
     const client = await signUp(api);
 
     const created = await api.post("/api/v1/auth/register-professional").send({
-        fullName: "Mary Wambui", email: "admin@mindful.example", password: "a-good-password-1", phone: "0711 000 111",
+        fullName: "Mary Wambui", email: "admin@mindful.example", password: "a-good-password-1", phone: "0711 000 111", consent: true,
         application: { type: "institution", organisationName: "Mindful Health Institute" },
     });
     const institution = { auth: { Authorization: `Bearer ${created.body.token}` } };

@@ -1,12 +1,14 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
-import User from "../users/user.model.js";
+import User, { PRIVACY_VERSION } from "../users/user.model.js";
 import Professional from "../professionals/professional.model.js";
 import env from "../../config/env.js";
 import { sendMail } from "../../utils/mailer.js";
 import ApiError from "../../utils/ApiError.js";
 import { signToken } from "../../middleware/auth.js";
 import { exportAccount, deleteAccount } from "../account/account.service.js";
+
+const consentNow = () => ({ version: PRIVACY_VERSION, at: new Date() });
 
 async function register(req, res) {
     const { fullName, email, password, phone } = req.body;
@@ -15,7 +17,7 @@ async function register(req, res) {
     if (existingUser) throw ApiError.conflict("An account with that email already exists");
 
     const hashedPassword = await bcrypt.hash(password, 12);
-    const user = await User.create({ fullName, email, phone, password: hashedPassword });
+    const user = await User.create({ fullName, email, phone, password: hashedPassword, consent: consentNow() });
 
     // Signing up also signs you in, so there is no second form to fill.
     res.status(201).json({ token: signToken(user), user });
@@ -30,7 +32,7 @@ async function registerProfessional(req, res) {
     if (existingUser) throw ApiError.conflict("An account with that email already exists. Sign in and apply from Settings instead");
 
     const hashedPassword = await bcrypt.hash(password, 12);
-    const user = await User.create({ fullName, email, phone, password: hashedPassword, accountType: "professional" });
+    const user = await User.create({ fullName, email, phone, password: hashedPassword, accountType: "professional", consent: consentNow() });
     try {
         await Professional.create({ ...application, user: user._id, status: "pending" });
     } catch (err) {
@@ -100,6 +102,13 @@ async function deleteMe(req, res) {
     res.json({ message: "Your account has been deleted" });
 }
 
+// For accounts made before the privacy notice, or before its latest version
+async function giveConsent(req, res) {
+    req.user.consent = consentNow();
+    await req.user.save();
+    res.json(req.user);
+}
+
 async function changePassword(req, res) {
     const { currentPassword, newPassword } = req.body;
     const user = await User.findById(req.user._id).select("+password");
@@ -154,5 +163,5 @@ async function resetPassword(req, res) {
 }
 
 export default {
-    register, registerProfessional, login, getProfile, updateProfile, exportMyData, deleteMe, changePassword, forgotPassword, resetPassword
+    register, registerProfessional, login, getProfile, updateProfile, giveConsent, exportMyData, deleteMe, changePassword, forgotPassword, resetPassword
 }

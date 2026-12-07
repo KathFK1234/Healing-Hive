@@ -84,7 +84,7 @@ export function PublicLayout({ children }) {
             <p className="text-sm text-muted-foreground">Supporting Kenyan youth on their mental health journey. <em>St;ll Here.</em></p>
           </div>
           <FooterList title="Get support" items={[['Find a therapist', '/therapists'], ['Peer counsellors', '/therapists?type=peer'], ['AI companion', '/companion'], ['Events', '/events']]} />
-          <FooterList title="Learn" items={[['Mental health nuggets', '/nuggets'], ['For professionals', '/professionals'], ['Sign in', '/login']]} />
+          <FooterList title="Learn" items={[['Mental health nuggets', '/nuggets'], ['For professionals', '/professionals'], ['Privacy notice', '/privacy'], ['Sign in', '/login']]} />
           <div>
             <h2 className="mb-3 text-sm font-bold">In a crisis?</h2>
             <ul className="space-y-2 text-sm">

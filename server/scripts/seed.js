@@ -12,7 +12,7 @@ import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import env from "../src/config/env.js";
 import { connectDbOrExit, disconnectDb } from "../src/config/db.js";
-import User from "../src/modules/users/user.model.js";
+import User, { PRIVACY_VERSION } from "../src/modules/users/user.model.js";
 import Nugget from "../src/modules/nuggets/nugget.model.js";
 import Professional from "../src/modules/professionals/professional.model.js";
 import Event from "../src/modules/events/event.model.js";
@@ -225,6 +225,10 @@ export async function seedAdmin({ email: adminEmail = env.ADMIN_EMAIL, password:
 // even if NODE_ENV was left unset (it defaults to development).
 export const isLocalHost = (host) => ["localhost", "127.0.0.1", "::1", "[::1]"].includes(String(host).toLowerCase());
 
+// Sample accounts have agreed to the privacy notice, like anyone signing up
+// now. The admin has not: they are asked when they first sign in.
+const DEMO_CONSENT = { version: PRIVACY_VERSION, at: new Date() };
+
 async function seedDemo() {
     if (env.isProduction) {
         console.log("Demo data: refused, NODE_ENV is production");
@@ -242,7 +246,7 @@ async function seedDemo() {
     // databases too.
     if (!await User.exists({ email: DEMO_ACCOUNTS.applicant })) {
         const applicant = await User.create({
-            fullName: "Brian Mwangi (sample)", email: DEMO_ACCOUNTS.applicant, password,
+            fullName: "Brian Mwangi (sample)", email: DEMO_ACCOUNTS.applicant, password, consent: DEMO_CONSENT,
             accountType: "professional", phone: "0700 000 002",
         });
         await Professional.create({
@@ -261,7 +265,7 @@ async function seedDemo() {
     const professionals = {};
     for (const { fullName, email, type, amount, ...profile } of demoProfessionals) {
         const user = await User.findOne({ email })
-            || await User.create({ fullName, email, password, role: type, accountType: "professional", phone: "0700 000 000" });
+            || await User.create({ fullName, email, password, role: type, accountType: "professional", phone: "0700 000 000", consent: DEMO_CONSENT });
         professionals[email] = await Professional.findOne({ user: user._id })
             || await Professional.create({ user: user._id, type, status: "approved", rate: { amount }, availability: weekdays, ...profile });
     }
@@ -270,7 +274,7 @@ async function seedDemo() {
 
     // An institution, with the sample therapist as an accepted member
     const contact = await User.create({
-        fullName: "Tumaini Wellness (sample)", email: DEMO_ACCOUNTS.institution, password,
+        fullName: "Tumaini Wellness (sample)", email: DEMO_ACCOUNTS.institution, password, consent: DEMO_CONSENT,
         role: "institution", accountType: "professional", phone: "0700 000 001",
     });
     const institution = await Professional.create({
@@ -281,7 +285,7 @@ async function seedDemo() {
     await Professional.updateOne({ _id: grace._id }, { institution: institution._id, institutionStatus: "invited" });
 
     // A person looking for support, with a few weeks of history
-    const client = await User.create({ fullName: "Wanjiru Kamau (sample)", email: DEMO_ACCOUNTS.client, password });
+    const client = await User.create({ fullName: "Wanjiru Kamau (sample)", email: DEMO_ACCOUNTS.client, password, consent: DEMO_CONSENT });
 
     const session = (professional, scheduledAt, status, extra = {}) => Session.create({
         client: client._id, professional: professional._id, scheduledAt, status,

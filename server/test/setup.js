@@ -39,7 +39,7 @@ let counter = 0;
 // Registers a person and returns their token, with a helper for signed requests.
 export async function signUp(api, overrides = {}) {
     counter++;
-    const details = { fullName: `Person ${counter}`, email: `person${counter}@example.com`, password: "correct-horse-1", ...overrides };
+    const details = { fullName: `Person ${counter}`, email: `person${counter}@example.com`, password: "correct-horse-1", consent: true, ...overrides };
     const res = await api.post("/api/v1/auth/register").send(details);
     if (res.status !== 201) throw new Error(`signUp failed: ${JSON.stringify(res.body)}`);
     return { ...res.body, password: details.password, auth: { Authorization: `Bearer ${res.body.token}` } };

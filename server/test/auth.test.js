@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { start, stop, reset, signUp } from "./setup.js";
 import { healthAnswer } from "../src/routes.js";
 import { errorHandler } from "../src/middleware/error.js";
+import { PRIVACY_VERSION } from "../src/modules/users/user.model.js";
 
 let api;
 before(async () => { api = await start(); });
@@ -61,11 +62,11 @@ test("nobody can give themselves a role when signing up", async () => {
 });
 
 test("signing up rejects weak passwords and duplicate emails", async () => {
-    const weak = await api.post("/api/v1/auth/register").send({ fullName: "Amina", email: "a@example.com", password: "short" });
+    const weak = await api.post("/api/v1/auth/register").send({ fullName: "Amina", email: "a@example.com", password: "short", consent: true });
     assert.equal(weak.status, 400);
 
     await signUp(api, { email: "dup@example.com" });
-    const again = await api.post("/api/v1/auth/register").send({ fullName: "Amina", email: "dup@example.com", password: "long-enough-1" });
+    const again = await api.post("/api/v1/auth/register").send({ fullName: "Amina", email: "dup@example.com", password: "long-enough-1", consent: true });
     assert.equal(again.status, 409);
 });
 
@@ -167,7 +168,7 @@ test("changing or resetting the password signs out every other device", async ()
 });
 
 test("new passwords are limited to what bcrypt actually reads", async () => {
-    const register = (password) => api.post("/api/v1/auth/register").send({ fullName: "Amina", email: `amina${Math.random()}@example.com`, password });
+    const register = (password) => api.post("/api/v1/auth/register").send({ fullName: "Amina", email: `amina${Math.random()}@example.com`, password, consent: true });
     assert.equal((await register("a".repeat(72))).status, 201);
     assert.equal((await register("a".repeat(73))).status, 400);
     // 30 characters, but 90 bytes
@@ -214,4 +215,30 @@ test("losing the database reads as an outage, not as a fault in the request", ()
         assert.equal(sent.code, 503);
         assert.equal(sent.body.error.code, "SERVER_DOWN");
     }
+});
+
+test("signing up needs a yes to the privacy notice, and older accounts are asked once", async () => {
+    const details = { fullName: "Amina", email: "consent@example.com", password: "long-enough-1" };
+    for (const consent of [undefined, false, "yes"]) {
+        const refused = await api.post("/api/v1/auth/register").send({ ...details, consent });
+        assert.equal(refused.status, 400);
+        assert.equal(refused.body.error.details[0].field, "consent");
+        assert.match(refused.body.error.details[0].message, /privacy notice/);
+    }
+    assert.equal(await mongoose.model("User").countDocuments({ email: details.email }), 0);
+
+    const person = await signUp(api, details);
+    assert.equal(person.user.needsConsent, false);
+    const stored = await mongoose.model("User").findById(person.user._id).lean();
+    assert.equal(stored.consent.version, PRIVACY_VERSION);
+    assert.ok(stored.consent.at <= new Date());
+
+    // an account from before the notice
+    await mongoose.model("User").updateOne({ _id: person.user._id }, { $unset: { consent: 1 } });
+    assert.equal((await api.get("/api/v1/auth/me").set(person.auth)).body.needsConsent, true);
+    assert.equal((await api.post("/api/v1/auth/me/consent").set(person.auth).send({})).status, 400);
+    const agreed = await api.post("/api/v1/auth/me/consent").set(person.auth).send({ consent: true });
+    assert.equal(agreed.status, 200);
+    assert.equal(agreed.body.needsConsent, false);
+    assert.equal((await api.post("/api/v1/auth/me/consent").send({ consent: true })).status, 401);
 });

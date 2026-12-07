@@ -14,6 +14,7 @@ const ProfessionalSignup = lazy(() => import('./pages/ProfessionalSignup.jsx'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword.jsx'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword.jsx'));
 const Help = lazy(() => import('./pages/Help.jsx'));
+const Privacy = lazy(() => import('./pages/Privacy.jsx'));
 const Therapists = lazy(() => import('./pages/Therapists.jsx'));
 const TherapistProfile = lazy(() => import('./pages/TherapistProfile.jsx'));
 const Nuggets = lazy(() => import('./pages/Nuggets.jsx'));
@@ -62,6 +63,7 @@ const App = () => {
 
           <Route element={<Open />}>
             <Route path="/help" element={<Help />} />
+            <Route path="/privacy" element={<Privacy />} />
             <Route path="/therapists" element={<Therapists />} />
             <Route path="/therapists/:id" element={<TherapistProfile />} />
             <Route path="/nuggets" element={<Nuggets />} />

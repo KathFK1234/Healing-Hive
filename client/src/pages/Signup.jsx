@@ -5,13 +5,14 @@ import { useAuth } from '@/context/AuthContext';
 import { Button, Field, Input, FormError } from '@/components/ui';
 import { AuthShell } from '@/components/AuthShell';
 import { PasswordInput } from '@/components/PasswordInput';
+import { ConsentCheckbox } from '@/components/ConsentCheckbox';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 const Signup = () => {
   usePageTitle('Create your account');
   const { register } = useAuth();
   const location = useLocation();
-  const [form, setForm] = useState({ fullName: '', email: '', password: '' });
+  const [form, setForm] = useState({ fullName: '', email: '', password: '', consent: false });
   const set = (key) => (event) => setForm({ ...form, [key]: event.target.value });
 
   const mutation = useMutation({ mutationFn: register });
@@ -46,6 +47,7 @@ const Signup = () => {
         <Field label="Password" hint="At least 8 characters." error={fieldError('password')}>
           {(field) => <PasswordInput {...field} autoComplete="new-password" required minLength={8} value={form.password} onChange={set('password')} />}
         </Field>
+        <ConsentCheckbox checked={form.consent} onChange={(consent) => setForm({ ...form, consent })} error={fieldError('consent')} />
         <Button type="submit" size="lg" className="w-full" loading={mutation.isPending}>Create account</Button>
       </form>
     </AuthShell>
