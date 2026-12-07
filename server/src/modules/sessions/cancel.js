@@ -25,8 +25,10 @@ export async function cancelUpcomingSessions(professional, professionalName, bec
         session.meetingUrl = undefined;
         session.googleEventId = undefined;
         await session.save();
+        // Not waited for (sendMail never throws): one slow send per session
+        // would hold up whoever is removing or deleting the professional
         if (session.client) {
-            await sendMail({
+            sendMail({
                 to: session.client.email,
                 subject: "A Healing Hive session was cancelled",
                 text: `Hello ${session.client.fullName},\n\nYour session with ${professionalName} on ${when(session.scheduledAt)} has been cancelled, because ${because}.\n\nYou can book someone else here:\n${env.clientUrl}/therapists`,

@@ -135,8 +135,10 @@ export async function deleteAccount(user) {
         await cancelMeeting(session);
         await Session.updateOne({ _id: session._id }, { status: "cancelled", active: false, $unset: { meetingUrl: 1, googleEventId: 1 } });
         const professionalUser = session.professional?.user;
+        // Emails here are not waited for (sendMail never throws): one slow
+        // send per session or event could outlast the web app's 30 s wait
         if (professionalUser) {
-            await sendMail({
+            sendMail({
                 to: professionalUser.email,
                 subject: "A Healing Hive session was cancelled",
                 text: `Hello ${professionalUser.fullName},\n\nThe session on ${when(session.scheduledAt)} has been cancelled, because the client has deleted their Healing Hive account.`,
@@ -169,16 +171,16 @@ export async function deleteAccount(user) {
         if (ends <= now) continue;
         const people = await User.find({ _id: { $in: event.participants } }).select("fullName email");
         await Event.deleteOne({ _id: event._id });
-        await Promise.all(people.map((person) => sendMail({
+        people.forEach((person) => sendMail({
             to: person.email,
             subject: "A Healing Hive event was cancelled",
             text: `Hello ${person.fullName},\n\n"${event.title}" on ${when(event.eventDate)} has been cancelled, because its host has left Healing Hive.\n\nOther events are listed here:\n${env.clientUrl}/events`,
-        })));
+        }));
     }
     await Event.updateMany({ host: id }, { $unset: { host: 1 } });
 
     await User.deleteOne({ _id: id });
-    await sendMail({
+    sendMail({
         to: user.email,
         subject: "Your Healing Hive account was deleted",
         text: `Hello ${user.fullName},\n\nYour Healing Hive account and everything in it have been deleted, as you asked.\n\nYou are welcome back any time:\n${env.clientUrl}/signup`,
