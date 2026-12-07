@@ -64,6 +64,10 @@ const env = {
     googleEnabled: Boolean(parsed.data.GOOGLE_CLIENT_ID && parsed.data.GOOGLE_CLIENT_SECRET),
     isProduction: parsed.data.NODE_ENV === "production",
     isTest: parsed.data.NODE_ENV === "test",
+    // Sign-up confirms the email address first (and answers the same for an
+    // address that already has an account) only when email can be sent.
+    // Tests switch it on and off.
+    confirmSignups: Boolean(parsed.data.BREVO_API_KEY || parsed.data.SMTP_HOST),
 };
 
 export default env;

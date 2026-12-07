@@ -48,14 +48,17 @@ export function AuthProvider({ children }) {
       setToken(newToken);
       return user;
     };
+    const acceptOrWait = (answer) => (answer.token ? accept(answer) : answer);
     return {
       user: token ? me.data ?? null : null,
       loading: !!token && me.isPending,
       error: token && me.isError ? me.error : null,
       retry: me.refetch,
       login: async (credentials) => accept(await api.post('/auth/login', credentials)),
-      register: async (details) => accept(await api.post('/auth/register', details)),
-      registerProfessional: async (details) => accept(await api.post('/auth/register-professional', details)),
+      // Where the email has to be confirmed first, signing up answers
+      // { status: 'check-email', message } and nobody is signed in yet
+      register: async (details) => acceptOrWait(await api.post('/auth/register', details)),
+      registerProfessional: async (details) => acceptOrWait(await api.post('/auth/register-professional', details)),
       // Used by the password reset page, which gets a session back like sign-in does
       acceptSession: accept,
       signOut,

@@ -6,6 +6,7 @@ import { Button, Field, Input, FormError } from '@/components/ui';
 import { AuthShell } from '@/components/AuthShell';
 import { PasswordInput } from '@/components/PasswordInput';
 import { ConsentCheckbox } from '@/components/ConsentCheckbox';
+import { CheckEmail } from '@/components/CheckEmail';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 const Signup = () => {
@@ -36,6 +37,9 @@ const Signup = () => {
         </>
       }
     >
+      {mutation.data?.status === 'check-email' ? (
+        <CheckEmail email={form.email} message={mutation.data.message} onAgain={() => mutation.reset()} />
+      ) : (
       <form onSubmit={submit} className="space-y-5" noValidate>
         {!hasFieldErrors && <FormError error={mutation.error} />}
         <Field label="What should we call you?" error={fieldError('fullName')}>
@@ -50,6 +54,7 @@ const Signup = () => {
         <ConsentCheckbox checked={form.consent} onChange={(consent) => setForm({ ...form, consent })} error={fieldError('consent')} />
         <Button type="submit" size="lg" className="w-full" loading={mutation.isPending}>Create account</Button>
       </form>
+      )}
     </AuthShell>
   );
 };

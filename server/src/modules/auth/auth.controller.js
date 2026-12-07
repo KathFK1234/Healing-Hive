@@ -7,10 +7,31 @@ import { sendMail } from "../../utils/mailer.js";
 import ApiError from "../../utils/ApiError.js";
 import { signToken } from "../../middleware/auth.js";
 import { exportAccount, deleteAccount } from "../account/account.service.js";
+import { startSignup, finishSignup, CHECK_EMAIL } from "./signup.js";
 
 const consentNow = () => ({ version: PRIVACY_VERSION, at: new Date() });
 
+// With email confirmation (env.confirmSignups), both sign-ups answer 202 and
+// the same words whether or not the address has an account (#122); see signup.js.
+async function confirmFirst(req, res, extra = {}) {
+    const { fullName, email, password, phone, application } = req.body;
+    await startSignup({ fullName, email, password, phone, application, consent: consentNow(), ...extra });
+    res.status(202).json({ status: "check-email", message: CHECK_EMAIL });
+}
+
+// What a new professional is told once their account exists
+function applicationReceived(user, application) {
+    return sendMail({
+        to: user.email,
+        subject: "We received your Healing Hive application",
+        text: application.type === "institution"
+            ? `Hello ${user.fullName},\n\nThank you for applying to join Healing Hive. We review every application before listing anyone, and we will email you as soon as there is a decision.\n\nYou can check or update your application any time:\n${env.clientUrl}/apply`
+            : `Hello ${user.fullName},\n\nThank you for applying to join Healing Hive. One step is left before we can review your application: upload your certificate (a PDF or a clear photo, up to 5 MB) from your practice page. We start the review as soon as it is in, and email you when there is a decision.\n\nUpload it, and set up your profile and hours, here:\n${env.clientUrl}/practice`,
+    });
+}
+
 async function register(req, res) {
+    if (env.confirmSignups) return confirmFirst(req, res);
     const { fullName, email, password, phone } = req.body;
 
     const existingUser = await User.findOne({ email });
@@ -26,6 +47,7 @@ async function register(req, res) {
 // Professionals sign up and apply in one step, so nobody ends up with a
 // half-made account: either both the account and the application exist, or neither.
 async function registerProfessional(req, res) {
+    if (env.confirmSignups) return confirmFirst(req, res, { accountType: "professional" });
     const { fullName, email, password, phone, application } = req.body;
 
     const existingUser = await User.findOne({ email });
@@ -41,13 +63,7 @@ async function registerProfessional(req, res) {
     }
 
     // Therapists and peer counsellors are reviewed once their certificate is in
-    await sendMail({
-        to: user.email,
-        subject: "We received your Healing Hive application",
-        text: application.type === "institution"
-            ? `Hello ${user.fullName},\n\nThank you for applying to join Healing Hive. We review every application before listing anyone, and we will email you as soon as there is a decision.\n\nYou can check or update your application any time:\n${env.clientUrl}/apply`
-            : `Hello ${user.fullName},\n\nThank you for applying to join Healing Hive. One step is left before we can review your application: upload your certificate (a PDF or a clear photo, up to 5 MB) from your practice page. We start the review as soon as it is in, and email you when there is a decision.\n\nUpload it, and set up your profile and hours, here:\n${env.clientUrl}/practice`,
-    });
+    await applicationReceived(user, application);
     res.status(201).json({ token: signToken(user), user });
 }
 
@@ -100,6 +116,13 @@ async function deleteMe(req, res) {
     }
     await deleteAccount(user);
     res.json({ message: "Your account has been deleted" });
+}
+
+// The link from the sign-up email, with the password chosen at sign-up
+async function confirmEmail(req, res) {
+    const { user, application } = await finishSignup(req.body);
+    if (application) await applicationReceived(user, application);
+    res.status(201).json({ token: signToken(user), user });
 }
 
 // For accounts made before the privacy notice, or before its latest version
@@ -163,5 +186,5 @@ async function resetPassword(req, res) {
 }
 
 export default {
-    register, registerProfessional, login, getProfile, updateProfile, giveConsent, exportMyData, deleteMe, changePassword, forgotPassword, resetPassword
+    register, registerProfessional, confirmEmail, login, getProfile, updateProfile, giveConsent, exportMyData, deleteMe, changePassword, forgotPassword, resetPassword
 }

@@ -61,7 +61,7 @@ Everything below is optional locally. Each setting is explained in [`server/.env
 | Feature | What to set in `server/.env` | Without it |
 | --- | --- | --- |
 | AI companion (Claude) | `ANTHROPIC_API_KEY`, from [console.anthropic.com](https://console.anthropic.com) | The chat page says it is switched off. Crisis messages still get help contacts. |
-| Real emails | `BREVO_API_KEY` from [Brevo](https://www.brevo.com) (free plan: 300 emails a day) and `MAIL_FROM`, a sender verified in Brevo. Or, on a host that allows SMTP, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`; for Gmail use `smtp.gmail.com` and an [app password](https://myaccount.google.com/apppasswords). Brevo is used when its key is set. | Emails, including password reset links, are printed in the terminal running `npm run dev`. |
+| Real emails | `BREVO_API_KEY` from [Brevo](https://www.brevo.com) (free plan: 300 emails a day) and `MAIL_FROM`, a sender verified in Brevo. Or, on a host that allows SMTP, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`; for Gmail use `smtp.gmail.com` and an [app password](https://myaccount.google.com/apppasswords). Brevo is used when its key is set. With email set up, signing up also confirms the address first (see "Signing up" below). | Emails, including password reset links, are printed in the terminal running `npm run dev`. Signing up makes the account at once. |
 | Google Calendar and Meet | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (steps in `.env.example`) | Each confirmed session gets the professional's own meeting link, or a private Jitsi room. |
 | A hosted database | `MONGO_URI` pointing at MongoDB Atlas | The local database is used. |
 
@@ -163,7 +163,18 @@ To add a feature: create a folder in `server/src/modules/`, mount its routes in 
 - **Payments (M-Pesa and card).** Sessions record a price and a payment status, but nothing is charged. Needs Safaricom Daraja credentials and a deployed address for callbacks.
 - **Reminder delivery by SMS or email.** Reminders are saved and shown in the app. Sending them needs Africa's Talking credentials and a scheduled job.
 - **A built-in call room.** Sessions happen on Google Meet, the professional's own link, or Jitsi. Note that Jitsi's free service asks whoever opens a room first to sign in with a Google or GitHub account.
-- **Changing your email address**, and confirming an email address at sign-up.
+- **Changing your email address.**
+## Signing up
+
+Sign in and forgot password already answer the same way whether or not an email has an account. Signing up does too, once email is set up (`BREVO_API_KEY` or `SMTP_HOST`; `server/src/modules/auth/signup.js`):
+
+- Both sign-up forms always answer "Check your email" and sign nobody in.
+- A new address gets a link (valid 24 hours). Opening it asks for the password chosen at sign-up, then makes the account (and a professional's application) and signs in. Asking for the password means someone who signs up first with your address can't set your password through their link.
+- An address that already has an account gets an email saying so, with links to sign in and to reset the password. Nothing changes on the account.
+- At most 3 emails an hour go to one address, and only its 3 newest links work.
+
+Without an email provider (local development, or before Brevo is set on Railway) the confirmation email could never arrive, so signing up makes the account at once, as before, and a taken address is answered "An account with that email already exists".
+
 ## Privacy notice and consent
 
 The privacy notice is at `/privacy` (`client/src/pages/Privacy.jsx`), linked from the public footer, both sign-up forms and Settings. It says what is kept, why, who can see it, where it is stored (Railway in the Netherlands) and which services outside Kenya receive what (Anthropic, Brevo, Google, Jitsi), how long, and how to download or delete.

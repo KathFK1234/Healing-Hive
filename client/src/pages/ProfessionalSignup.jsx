@@ -8,6 +8,7 @@ import { Button, Field, Input } from '@/components/ui';
 import { AuthShell } from '@/components/AuthShell';
 import { PasswordInput } from '@/components/PasswordInput';
 import { ConsentCheckbox } from '@/components/ConsentCheckbox';
+import { CheckEmail } from '@/components/CheckEmail';
 import { ProfessionalForm } from '@/components/ProfessionalForm';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
@@ -121,7 +122,11 @@ const ProfessionalSignup = () => {
         </form>
       )}
 
-      {step === 2 && (
+      {step === 2 && mutation.data?.status === 'check-email' && (
+        <CheckEmail email={account.email} message={mutation.data.message} onAgain={() => { mutation.reset(); setStep(1); }} />
+      )}
+
+      {step === 2 && mutation.data?.status !== 'check-email' && (
         <ProfessionalForm
           key={type}
           mode="apply"

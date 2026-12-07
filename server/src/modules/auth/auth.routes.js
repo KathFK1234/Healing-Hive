@@ -75,6 +75,11 @@ const registerProfessionalSchema = registerSchema.extend({
 
 const forgotSchema = z.object({ email });
 
+const confirmSchema = z.object({
+    token: z.string().min(20, "This link is incomplete. Open the link from your email again").max(200, "This link is not valid. Please sign up again"),
+    password: z.string().min(1, "Enter the password you chose when signing up"),
+});
+
 const resetSchema = z.object({
     // Same answer as an expired link: a broken or cut-off link cannot be used either
     token: z.string().min(20, "This reset link is incomplete. Open the link from your email again, or ask for a new one").max(200, "This reset link is not valid. Please ask for a new one"),
@@ -114,6 +119,7 @@ const passwordSchema = z.object({
 
 router.post("/register", signupLimiter, authLimiter, validate({ body: registerSchema }), authController.register);
 router.post("/register-professional", signupLimiter, authLimiter, validate({ body: registerProfessionalSchema }), authController.registerProfessional);
+router.post("/confirm-email", authLimiter, validate({ body: confirmSchema }), authController.confirmEmail);
 router.post("/forgot-password", resetLimiter, validate({ body: forgotSchema }), authController.forgotPassword);
 router.post("/reset-password", authLimiter, validate({ body: resetSchema }), authController.resetPassword);
 router.post("/login", authLimiter, validate({ body: loginSchema }), authController.login);
