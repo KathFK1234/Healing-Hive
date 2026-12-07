@@ -16,7 +16,7 @@ const reviewSchema = z.object({
 });
 
 // Recalculates the professional's average from all their reviews.
-async function refreshRating(professionalId) {
+export async function refreshRating(professionalId) {
     const [summary] = await Review.aggregate([
         { $match: { professional: professionalId } },
         { $group: { _id: null, average: { $avg: "$rating" }, count: { $sum: 1 } } },
@@ -35,6 +35,7 @@ router.put("/", authenticate, validate({ body: reviewSchema }), async (req, res)
     const session = await Session.findOne({ _id: sessionId, client: req.user._id });
     if (!session) throw ApiError.notFound("Session");
     if (session.status !== "completed") throw ApiError.badRequest("You can rate a session once it is completed");
+    if (!(await Professional.exists({ _id: session.professional }))) throw ApiError.badRequest("This professional has left Healing Hive, so the session can't be rated");
 
     const review = await Review.findOneAndUpdate(
         { session: session._id },

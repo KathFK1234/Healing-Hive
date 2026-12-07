@@ -77,7 +77,7 @@ const Sessions = () => {
             <ul className="space-y-5">
               {shown.map((session) => (
                 <li key={session._id}>
-                  <SessionCard session={session} name={session.professional?.user?.fullName || 'Professional'} subtitle={session.professional?.title}>
+                  <SessionCard session={session} name={session.professional?.user?.fullName || 'A professional who has left'} subtitle={session.professional?.title}>
                     <SessionActions>
                       <JoinButton session={session} />
                       {session.status === 'confirmed' && !canJoin(session) && isUpcoming(session) && (
@@ -89,7 +89,7 @@ const Sessions = () => {
                       {displayStatus(session) === 'expired' && session.professional?._id && (
                         <Button to={`/therapists/${session.professional._id}`} variant="soft" size="sm">Book another time</Button>
                       )}
-                      {session.status === 'completed' && (
+                      {session.status === 'completed' && session.professional && (
                         session.review ? (
                           <button type="button" onClick={() => openRating(session)} className="inline-flex items-center gap-2 rounded-full px-2 py-1 text-sm font-semibold text-muted-foreground hover:bg-muted">
                             You rated this <Stars value={session.review.rating} /> <span className="text-primary">Change</span>

@@ -86,6 +86,21 @@ const profileSchema = z.object({
     preferredLanguage: z.string().trim().max(40).optional(),
 });
 
+// Downloads are whole copies of someone's records: a few an hour is plenty
+const exportLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 10,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user._id.toString(),
+    skip: () => env.isTest,
+    message: { error: { code: "TOO_MANY_REQUESTS", message: "You have downloaded your data several times this hour. Please try again later" } },
+});
+
+const deleteSchema = z.object({
+    password: z.string().min(1, "Enter your password to confirm"),
+});
+
 const passwordSchema = z.object({
     currentPassword: z.string().min(1),
     newPassword: password,
@@ -98,6 +113,9 @@ router.post("/reset-password", authLimiter, validate({ body: resetSchema }), aut
 router.post("/login", authLimiter, validate({ body: loginSchema }), authController.login);
 router.get("/me", authenticate, authController.getProfile);
 router.patch("/me", authenticate, validate({ body: profileSchema }), authController.updateProfile);
+router.get("/me/data", authenticate, exportLimiter, authController.exportMyData);
+// POST, not DELETE: it carries the password, and some proxies drop DELETE bodies
+router.post("/me/delete", authenticate, authLimiter, validate({ body: deleteSchema }), authController.deleteMe);
 router.post("/change-password", authenticate, authLimiter, validate({ body: passwordSchema }), authController.changePassword);
 
 export default router;

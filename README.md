@@ -10,7 +10,7 @@ This is the second version of the [MindConnect](https://github.com/derick-machar
 
 | For | Features |
 | --- | --- |
-| People looking for support | Directory of verified therapists and peer counsellors, booking, video sessions, ratings, daily mood check-ins, private journal, AI companion, nuggets, reminders, events |
+| People looking for support | Directory of verified therapists and peer counsellors, booking, video sessions, ratings, daily mood check-ins, private journal, AI companion, nuggets, reminders, events, downloading everything kept about them, deleting their account |
 | Therapists and peer counsellors | Their own sign-up, a practice page from day one (in preview until verified), certificate upload for verification, public profile, weekly hours, Google Calendar and Meet, accepting requests, private session notes, writing nuggets, hosting events |
 | Institutions | Their own sign-up, inviting verified professionals, a dashboard of sessions, ratings and value per team member |
 | Admins | Reviewing applications and certificates, reviewing and publishing nuggets, finding anyone who has signed up, platform numbers |
@@ -164,7 +164,16 @@ To add a feature: create a folder in `server/src/modules/`, mount its routes in 
 - **Reminder delivery by SMS or email.** Reminders are saved and shown in the app. Sending them needs Africa's Talking credentials and a scheduled job.
 - **A built-in call room.** Sessions happen on Google Meet, the professional's own link, or Jitsi. Note that Jitsi's free service asks whoever opens a room first to sign in with a Google or GitHub account.
 - **Changing your email address**, and confirming an email address at sign-up.
-- **Deleting an account or downloading your data**, and a **privacy notice with consent at sign-up**. Both are needed before real users: Kenya's Data Protection Act 2019 covers this kind of health-related data.
+- A **privacy notice with consent at sign-up**. Needed before real users: Kenya's Data Protection Act 2019 covers this kind of health-related data.
+
+## Downloading your data and deleting an account
+
+Settings has **Download my data** (a JSON file of everything kept about the person) and **Delete my account** (asks for the password again). Deleting takes effect at once (`server/src/modules/account/account.service.js`):
+
+- Removed: the account, moods, journal, companion chats, reminders, ratings the person gave, event registrations; for a professional also their profile, certificate, Google Calendar connection (revoked at Google), the ratings they received and their private session notes.
+- Cancelled, with the other person emailed: upcoming sessions on either side, and upcoming events the person hosts.
+- Kept: sessions that took place stay in the other person's history, without the deleted person (no name, no note, no private notes); nuggets they wrote stay published without their name.
+- The only administrator can't delete their own account. Railway's database backups can still hold deleted data until they expire.
 
 ## Before going live
 

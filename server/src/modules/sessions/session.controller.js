@@ -153,7 +153,7 @@ async function findForParticipant(req, extraSelect = "") {
         .populate("professional", "user calendarConnected meetingLink");
     if (!session) throw ApiError.notFound("Session");
 
-    const isClient = session.client.equals(req.user._id);
+    const isClient = !!session.client?.equals(req.user._id);
     const isProfessional = session.professional?.user.equals(req.user._id);
     // 404 rather than 403, so ids of other people's sessions cannot be probed.
     if (!isClient && !isProfessional) throw ApiError.notFound("Session");
@@ -230,7 +230,8 @@ async function updateStatus(req, res) {
         // Tell whoever did not do the cancelling
         const other = as === "client" ? professionalUser : client;
         const by = as === "client" ? client : professionalUser;
-        await sendMail({
+        // Nobody to tell when the other person has deleted their account
+        if (other) await sendMail({
             to: other.email,
             subject: "A Healing Hive session was cancelled",
             text: `Hello ${other.fullName},\n\n${by.fullName} has cancelled the session on ${when(session.scheduledAt)}.${as === "professional" ? `\n\nYou can book another time here:\n${env.clientUrl}/therapists` : ""}`,

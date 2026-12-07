@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Download, Trash2 } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api, saveFile } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { LANGUAGES, PROFESSIONAL_TYPES } from '@/lib/options';
-import { Button, Card, Field, FormError, Input, PageHeader, Select, useToast } from '@/components/ui';
+import { Button, Card, Field, FormError, Input, Modal, PageHeader, Select, useToast } from '@/components/ui';
 import { PasswordInput } from '@/components/PasswordInput';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
@@ -32,6 +34,26 @@ const SettingsPage = () => {
       toast('Password updated. Other devices are signed out');
     },
   });
+
+  // A copy of everything kept about this person, as a file they keep
+  const download = useMutation({
+    mutationFn: () => api.download('/auth/me/data'),
+    onSuccess: (file) => {
+      saveFile(file, `healing-hive-data-${new Date().toISOString().slice(0, 10)}.json`);
+      toast('Your data is downloading');
+    },
+  });
+
+  const [deleting, setDeleting] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const removeAccount = useMutation({ mutationFn: () => api.post('/auth/me/delete', { password: deletePassword }) });
+  const closeDelete = () => {
+    if (removeAccount.isSuccess) return signOut();
+    setDeleting(false);
+    setDeletePassword('');
+    removeAccount.reset();
+  };
+  const deleteError = removeAccount.error?.details?.find((detail) => detail.field === 'password')?.message;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -87,7 +109,54 @@ const SettingsPage = () => {
         <p className="text-sm text-muted-foreground">Account type: {PROFESSIONAL_TYPES[user.role] || 'Administrator'}</p>
       )}
 
+      <Card>
+        <h2 className="text-lg">Your data</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Download a copy of everything Healing Hive keeps about you, or delete your account. Our{' '}
+          <Link to="/privacy" className="font-semibold text-primary hover:underline">privacy notice</Link> explains what is kept and why.
+        </p>
+        <FormError error={download.error} />
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Button variant="outline" loading={download.isPending} onClick={() => download.mutate()}>
+            <Download className="h-4 w-4" aria-hidden="true" /> Download my data
+          </Button>
+          <Button variant="danger" onClick={() => setDeleting(true)}>
+            <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete my account
+          </Button>
+        </div>
+      </Card>
+
       <Button variant="outline" onClick={signOut}>Sign out</Button>
+
+      <Modal
+        open={deleting}
+        onClose={closeDelete}
+        title={removeAccount.isSuccess ? 'Your account has been deleted' : 'Delete your account?'}
+        dirty={!removeAccount.isSuccess && deletePassword !== ''}
+        footer={removeAccount.isSuccess ? (
+          <Button onClick={signOut}>Go to the home page</Button>
+        ) : (
+          <>
+            <Button variant="outline" onClick={closeDelete}>Keep my account</Button>
+            <Button variant="danger" type="submit" form="delete-account" loading={removeAccount.isPending} disabled={!deletePassword}>Delete everything</Button>
+          </>
+        )}
+      >
+        {removeAccount.isSuccess ? (
+          <p className="text-muted-foreground">Everything in it is gone, and we have emailed you to confirm. Take care of yourself, and you are welcome back any time.</p>
+        ) : (
+          <form id="delete-account" className="space-y-4" onSubmit={(event) => { event.preventDefault(); removeAccount.mutate(); }}>
+            <p className="text-muted-foreground">
+              This deletes your journal, mood check-ins, companion chats, reminders and ratings straight away, and can't be undone.
+              Upcoming sessions are cancelled and the other person is told. You may want to download your data first.
+            </p>
+            {!deleteError && <FormError error={removeAccount.error} />}
+            <Field label="Your password, to confirm" error={deleteError}>
+              {(field) => <PasswordInput {...field} required autoComplete="current-password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />}
+            </Field>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 };

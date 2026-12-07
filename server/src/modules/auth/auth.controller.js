@@ -6,6 +6,7 @@ import env from "../../config/env.js";
 import { sendMail } from "../../utils/mailer.js";
 import ApiError from "../../utils/ApiError.js";
 import { signToken } from "../../middleware/auth.js";
+import { exportAccount, deleteAccount } from "../account/account.service.js";
 
 async function register(req, res) {
     const { fullName, email, password, phone } = req.body;
@@ -75,6 +76,30 @@ async function updateProfile(req, res) {
     res.json(req.user);
 }
 
+// Everything kept about the signed-in person, as a file to save
+async function exportMyData(req, res) {
+    const data = await exportAccount(req.user);
+    const day = new Date().toISOString().slice(0, 10);
+    res.set("Content-Disposition", `attachment; filename="healing-hive-data-${day}.json"`);
+    res.set("Cache-Control", "no-store");
+    res.type("application/json").send(JSON.stringify(data, null, 2));
+}
+
+// Asks for the password again: a device left signed in must not be enough
+// to wipe someone's records.
+async function deleteMe(req, res) {
+    const user = await User.findById(req.user._id).select("+password");
+    if (!(await bcrypt.compare(req.body.password, user.password))) {
+        throw ApiError.badRequest("That password is incorrect", [{ field: "password", message: "That password is incorrect" }]);
+    }
+    // Nobody could approve professionals or check nuggets any more
+    if (user.role === "admin" && (await User.countDocuments({ role: "admin" })) === 1) {
+        throw ApiError.badRequest("You are the only administrator. Make someone else an administrator before deleting this account");
+    }
+    await deleteAccount(user);
+    res.json({ message: "Your account has been deleted" });
+}
+
 async function changePassword(req, res) {
     const { currentPassword, newPassword } = req.body;
     const user = await User.findById(req.user._id).select("+password");
@@ -129,5 +154,5 @@ async function resetPassword(req, res) {
 }
 
 export default {
-    register, registerProfessional, login, getProfile, updateProfile, changePassword, forgotPassword, resetPassword
+    register, registerProfessional, login, getProfile, updateProfile, exportMyData, deleteMe, changePassword, forgotPassword, resetPassword
 }

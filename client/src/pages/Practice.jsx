@@ -199,7 +199,7 @@ function AssignedSessions() {
 
   const renderSession = (session, actions) => (
     <li key={session._id}>
-      <SessionCard session={session} name={session.client?.fullName || 'Client'}>
+      <SessionCard session={session} name={session.client?.fullName || 'A client who has left'}>
         {session.clientNote && (
           <p className="mt-5 rounded-2xl bg-muted px-5 py-4"><span className="font-semibold">From the client: </span>{session.clientNote}</p>
         )}

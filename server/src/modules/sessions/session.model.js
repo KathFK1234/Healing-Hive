@@ -4,10 +4,11 @@ export const SESSION_STATUSES = ["pending", "confirmed", "completed", "cancelled
 export const SESSION_MODES = ["video", "audio", "chat"];
 
 const sessionSchema = new mongoose.Schema({
+    // Not required: a client who deletes their account is taken off the
+    // sessions that took place, which stay in the professional's records.
     client: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "User",
-        required: true,
         index: true
     },
     professional: {
