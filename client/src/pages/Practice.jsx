@@ -310,7 +310,7 @@ function AssignedSessions() {
         open={!!notesFor}
         onClose={() => setNotesFor(null)}
         dirty={!!notesFor && notes !== (notesFor.privateNotes || '')}
-        title={`Private notes: ${notesFor?.client?.fullName || ''}`}
+        title={`Private notes: ${notesFor?.client?.fullName || 'a client who has left'}`}
         footer={
           <>
             <Button variant="outline" onClick={() => setNotesFor(null)}>Cancel</Button>
