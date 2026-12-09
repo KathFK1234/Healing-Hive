@@ -132,8 +132,14 @@ export async function deleteAccount(user) {
         .select("+googleEventId")
         .populate({ path: "professional", select: "user", populate: { path: "user", select: "fullName email" } });
     for (const session of upcoming) {
+        // Only while it is as we found it: the professional may have just
+        // completed or declined it, and then it is not ours to cancel
+        const claimed = await Session.updateOne(
+            { _id: session._id, status: session.status, active: true },
+            { status: "cancelled", active: false, $unset: { meetingUrl: 1, googleEventId: 1 } },
+        );
+        if (!claimed.modifiedCount) continue;
         await cancelMeeting(session);
-        await Session.updateOne({ _id: session._id }, { status: "cancelled", active: false, $unset: { meetingUrl: 1, googleEventId: 1 } });
         const professionalUser = session.professional?.user;
         // Emails here are not waited for (sendMail never throws): one slow
         // send per session or event could outlast the web app's 30 s wait

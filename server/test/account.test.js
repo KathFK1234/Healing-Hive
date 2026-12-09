@@ -120,6 +120,41 @@ test("deleting an account needs the password and removes everything of the perso
     await signUp(api, { email: client.user.email });
 });
 
+test("a session the professional completes while the client deletes their account stays completed", async () => {
+    const admin = await makeAdmin(api);
+    const therapist = await makeProfessional(api, admin);
+    const client = await signUp(api);
+    const Session = model("Session");
+    const underWay = await Session.create({
+        client: client.user._id, professional: therapist.profileId, durationMinutes: 50,
+        status: "confirmed", scheduledAt: new Date(Date.now() - 45 * 60 * 1000),
+    });
+
+    // The professional marks it completed just after the deletion has read it
+    const exec = mongoose.Query.prototype.exec;
+    let raced = false;
+    mongoose.Query.prototype.exec = async function (...args) {
+        const result = await exec.apply(this, args);
+        if (!raced && this.model?.modelName === "Session" && this.op === "find" && String(this.getFilter().client) === String(client.user._id)) {
+            raced = true;
+            await Session.collection.updateOne({ _id: underWay._id }, { $set: { status: "completed", active: false } });
+        }
+        return result;
+    };
+    try {
+        assert.equal((await api.post("/api/v1/auth/me/delete").set(client.auth).send({ password: client.password })).status, 200);
+    } finally {
+        mongoose.Query.prototype.exec = exec;
+    }
+    assert.ok(raced);
+
+    // It took place, so it stays in the professional's records, and nobody says it was cancelled
+    const stored = await Session.findById(underWay._id).lean();
+    assert.equal(stored?.status, "completed");
+    assert.equal(stored.client, undefined);
+    assert.ok(!mailsTo(therapist.user.email).some((mail) => /cancelled/.test(mail.subject)));
+});
+
 test("a professional who deletes their account leaves their clients' history and cancels what is coming", async () => {
     const { client, therapist, admin, past, upcoming } = await busyClient();
     const nugget = await api.post("/api/v1/nuggets").set(therapist.auth).send({ title: "Breathing", topic: "Anxiety Management", content: "Breathe out slowly, longer than you breathe in." });
