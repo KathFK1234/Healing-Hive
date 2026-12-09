@@ -412,6 +412,40 @@ test("removing a professional cancels their upcoming sessions and tells each cli
     assert.doesNotMatch(lastMailTo(fourth.user.email)?.text || "", /no longer listed/);
 });
 
+test("a session completed while its professional is being removed stays completed", async () => {
+    const admin = await makeAdmin(api);
+    const therapist = await makeProfessional(api, admin);
+    const client = await signUp(api);
+    const Session = mongoose.model("Session");
+    const underWay = await Session.create({
+        client: client.user._id, professional: therapist.profileId, durationMinutes: 50,
+        status: "confirmed", scheduledAt: new Date(Date.now() - 45 * 60 * 1000),
+    });
+
+    // The professional marks it completed just after the removal has read it
+    const exec = mongoose.Query.prototype.exec;
+    let raced = false;
+    mongoose.Query.prototype.exec = async function (...args) {
+        const result = await exec.apply(this, args);
+        if (!raced && this.model?.modelName === "Session" && this.op === "find" && String(this.getFilter().professional) === String(therapist.profileId)) {
+            raced = true;
+            await Session.collection.updateOne({ _id: underWay._id }, { $set: { status: "completed", active: false } });
+        }
+        return result;
+    };
+    try {
+        assert.equal((await api.patch(`/api/v1/admin/applications/${therapist.profileId}`).set(admin.auth).send({ status: "rejected" })).status, 200);
+    } finally {
+        mongoose.Query.prototype.exec = exec;
+    }
+    assert.ok(raced);
+
+    assert.equal((await Session.findById(underWay._id).lean()).status, "completed");
+    assert.doesNotMatch(lastMailTo(client.user.email)?.text || "", /no longer listed/);
+    // nothing was cancelled, so the professional isn't told anything was
+    assert.doesNotMatch(lastMailTo(therapist.user.email).text, /cancelled/);
+});
+
 test("a professional removed with no sessions is not told any were cancelled", async () => {
     const admin = await makeAdmin(api);
     const therapist = await makeProfessional(api, admin);

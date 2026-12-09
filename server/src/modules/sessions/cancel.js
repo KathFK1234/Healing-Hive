@@ -19,12 +19,17 @@ export async function cancelUpcomingSessions(professional, professionalName, bec
     })
         .select("+googleEventId")
         .populate("client", "fullName email");
+    let cancelled = 0;
     for (const session of sessions) {
+        // Only while it is as we found it: the professional may have just
+        // completed it, or the client cancelled it, and then it stays as it is
+        const claimed = await Session.updateOne(
+            { _id: session._id, status: session.status, active: true },
+            { status: "cancelled", active: false, $unset: { meetingUrl: 1, googleEventId: 1 } },
+        );
+        if (!claimed.modifiedCount) continue;
+        cancelled += 1;
         await cancelMeeting(session);
-        session.status = "cancelled";
-        session.meetingUrl = undefined;
-        session.googleEventId = undefined;
-        await session.save();
         // Not waited for (sendMail never throws): one slow send per session
         // would hold up whoever is removing or deleting the professional
         if (session.client) {
@@ -35,5 +40,5 @@ export async function cancelUpcomingSessions(professional, professionalName, bec
             });
         }
     }
-    return sessions.length;
+    return cancelled;
 }
