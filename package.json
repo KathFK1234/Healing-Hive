@@ -23,7 +23,7 @@
     "node": "^22.13.0"
   },
   "devDependencies": {
-    "concurrently": "^10.0.5",
+    "concurrently": "^10.1.0",
     "railway": "^3.20.3"
   },
   "overrides": {
