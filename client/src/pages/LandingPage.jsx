@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { Button } from '@/components/ui';
 import { PublicLayout } from '@/components/layout/PublicLayout';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { StillHere } from '@/components/StillHere';
 
 // Four plain choices, so nobody has to work out which feature matches what they need.
 const needs = [
@@ -27,7 +28,7 @@ const LandingPage = () => {
   return (
     <PublicLayout>
       <section className="container max-w-3xl py-20 text-center sm:py-28">
-        <p className="mb-6 font-semibold text-primary">St;ll Here. Your story isn't over.</p>
+        <p className="mb-6 font-semibold text-primary"><StillHere>{" Here. Your story isn't over."}</StillHere></p>
         <h1 className="text-4xl sm:text-6xl">You don't have to carry it alone</h1>
         <p className="mx-auto mt-6 max-w-xl text-xl text-muted-foreground">
           Healing Hive brings therapy, peer counselling and everyday tools to young people in Kenya.

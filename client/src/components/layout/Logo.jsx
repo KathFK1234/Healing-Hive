@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { StillHere } from '@/components/StillHere';
 
 export function LogoMark({ className = 'h-9 w-9' }) {
   return (
@@ -18,7 +19,7 @@ export function Logo({ to = '/', markOnlyOnSmallPhones = false }) {
       <LogoMark />
       <span className={`whitespace-nowrap leading-none ${markOnlyOnSmallPhones ? 'max-[479px]:sr-only' : 'max-[359px]:sr-only'}`}>
         <span className="block text-lg font-bold tracking-tight">Healing Hive</span>
-        <span className="block text-xs italic text-muted-foreground">St;ll Here</span>
+        <span className="block text-xs italic text-muted-foreground"><StillHere /></span>
         <span className="sr-only">, home</span>
       </span>
     </Link>

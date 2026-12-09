@@ -5,6 +5,7 @@ import { Menu, X } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { CRISIS_CONTACTS, telHref } from '@/lib/crisis';
 import { Logo, LogoMark } from './Logo';
+import { StillHere } from '@/components/StillHere';
 import { HelpButton } from './HelpButton';
 import { ThemeToggle } from './ThemeToggle';
 import { ServiceBanner } from './ServiceNotice';
@@ -81,7 +82,7 @@ export function PublicLayout({ children }) {
               <LogoMark className="h-7 w-7" />
               <span className="font-bold">Healing Hive</span>
             </div>
-            <p className="text-sm text-muted-foreground">Supporting Kenyan youth on their mental health journey. <em>St;ll Here.</em></p>
+            <p className="text-sm text-muted-foreground">Supporting Kenyan youth on their mental health journey. <em><StillHere> Here.</StillHere></em></p>
           </div>
           <FooterList title="Get support" items={[['Find a therapist', '/therapists'], ['Peer counsellors', '/therapists?type=peer'], ['AI companion', '/companion'], ['Events', '/events']]} />
           <FooterList title="Learn" items={[['Mental health nuggets', '/nuggets'], ['For professionals', '/professionals'], ['Privacy notice', '/privacy'], ['Sign in', '/login']]} />
