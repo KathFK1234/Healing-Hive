@@ -16,7 +16,7 @@
     "build": "npm run build -w client",
     "start": "node --max-old-space-size=512 --max-semi-space-size=4 server/src/server.js",
     "test": "npm test -w server && npm test -w client",
-    "lint": "npm run lint -w client",
+    "lint": "npm run lint -w server && npm run lint -w client",
     "seed": "npm run seed -w server"
   },
   "engines": {

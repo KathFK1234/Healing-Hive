@@ -33,6 +33,7 @@ export function certificateFromRequest(req) {
         // A garbled name is not worth refusing the file over
     }
     // Only the last part of a path, without control characters, kept short
+    // eslint-disable-next-line no-control-regex -- removing them is the point
     filename = filename.split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f"]/g, "").trim().slice(0, 120) || "certificate";
 
     return { filename, contentType, size: req.body.length, data: req.body };

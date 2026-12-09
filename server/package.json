@@ -9,7 +9,8 @@
     "start": "node --max-old-space-size=512 --max-semi-space-size=4 src/server.js",
     "seed": "node scripts/seed.js",
     "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
-    "dev:db": "node scripts/dev-db.js"
+    "dev:db": "node scripts/dev-db.js",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
@@ -25,6 +26,9 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
     "mongodb-memory-server": "^11.4.0",
     "supertest": "^7.3.1"
   }

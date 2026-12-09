@@ -21,7 +21,7 @@ export function notFound(req, res, next) {
 const DATABASE_DOWN = /^(Mongo(ose)?(ServerSelection|Network|NetworkTimeout|PoolCleared)Error|PoolClearedOnNetworkError)$/;
 const isDatabaseDown = (err) => DATABASE_DOWN.test(err?.name || "") || /buffering timed out/.test(err?.message || "");
 
-// eslint-disable-next-line no-unused-vars
+// Express knows an error handler by its four parameters, so `next` stays
 export function errorHandler(err, req, res, next) {
     let error = err;
 
