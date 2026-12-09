@@ -1,6 +1,7 @@
 import env from "./config/env.js";
 import { closeWhenIdle, connectDbOrExit, disconnectDb, reportIndexFailures } from "./config/db.js";
 import { createApp } from "./app.js";
+import { signupsSettled } from "./modules/auth/signup.js";
 
 await connectDbOrExit();
 
@@ -25,6 +26,8 @@ reportIndexFailures();
 for (const signal of ["SIGINT", "SIGTERM"]) {
     process.on(signal, () => {
         server.close(async () => {
+            // Sign-up links are written just after their answer
+            await signupsSettled();
             await disconnectDb();
             process.exit(0);
         });

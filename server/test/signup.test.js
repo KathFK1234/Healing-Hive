@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import { start, stop, reset, signUp } from "./setup.js";
 import env from "../src/config/env.js";
-import { forgetEmailsSent } from "../src/modules/auth/signup.js";
+import { forgetEmailsSent, signupsSettled } from "../src/modules/auth/signup.js";
 
 const { outbox } = await import("../src/utils/mailer.js");
 
@@ -15,6 +15,12 @@ beforeEach(() => { outbox.length = 0; forgetEmailsSent(); return reset(); });
 const details = (overrides = {}) => ({ fullName: "Amina Otieno", email: "amina@example.com", password: "a-good-password-1", consent: true, ...overrides });
 const linkIn = (mail) => new URL(mail.text.match(/https?:\/\/\S+\/confirm-email\?token=\S+/)[0]).searchParams.get("token");
 const mailsTo = (email) => outbox.filter((mail) => mail.to === email);
+// The link is written and sent just after the answer, so wait for it
+const register = async (path, body) => {
+    const answer = await api.post(path).send(body);
+    await signupsSettled();
+    return answer;
+};
 
 test("signing up answers the same whether or not the email has an account", async () => {
     // an existing account, made before confirmation was switched on
@@ -23,8 +29,8 @@ test("signing up answers the same whether or not the email has an account", asyn
     env.confirmSignups = true;
     outbox.length = 0;
 
-    const fresh = await api.post("/api/v1/auth/register").send(details());
-    const taken = await api.post("/api/v1/auth/register").send(details({ email: "taken@example.com", fullName: "Someone Else" }));
+    const fresh = await register("/api/v1/auth/register", details());
+    const taken = await register("/api/v1/auth/register", details({ email: "taken@example.com", fullName: "Someone Else" }));
     for (const answer of [fresh, taken]) {
         assert.equal(answer.status, 202);
         assert.equal(answer.body.token, undefined);
@@ -44,15 +50,36 @@ test("signing up answers the same whether or not the email has an account", asyn
     assert.equal((await api.post("/api/v1/auth/login").send({ email: "taken@example.com", password: "correct-horse-1" })).status, 200);
 
     // the professional form answers the same way too
-    const professional = await api.post("/api/v1/auth/register-professional").send(details({
+    const professional = await register("/api/v1/auth/register-professional", details({
         email: "taken@example.com", phone: "0712 345 678", application: { type: "peer", specialties: ["Grief"] },
     }));
     assert.equal(professional.status, 202);
     assert.deepEqual(professional.body, fresh.body);
 });
 
+test("a new address's answer doesn't wait for its link to be written", async () => {
+    // Writing the link is held up until released: the answer must come anyway,
+    // or a new address would answer more slowly than a taken one
+    const Pending = mongoose.model("PendingSignup");
+    const create = Pending.create;
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    Pending.create = async function (...args) { await held; return create.apply(this, args); };
+    try {
+        const answer = await api.post("/api/v1/auth/register").send(details());
+        assert.equal(answer.status, 202);
+        assert.equal(await Pending.countDocuments(), 0);
+        release();
+        await signupsSettled();
+    } finally {
+        Pending.create = create;
+    }
+    assert.equal(await Pending.countDocuments({ email: "amina@example.com" }), 1);
+    assert.match(mailsTo("amina@example.com")[0].subject, /Finish creating/);
+});
+
 test("the link makes the account, but only with the password chosen with it", async () => {
-    await api.post("/api/v1/auth/register").send(details());
+    await register("/api/v1/auth/register", details());
     const token = linkIn(mailsTo("amina@example.com")[0]);
 
     const wrong = await api.post("/api/v1/auth/confirm-email").send({ token, password: "someone-elses-pass" });
@@ -76,8 +103,8 @@ test("the link makes the account, but only with the password chosen with it", as
 
 test("someone else signing up with your address can't choose your password", async () => {
     // the attacker signs up first with the victim's address, then the victim does
-    await api.post("/api/v1/auth/register").send(details({ password: "attackers-pass-1", fullName: "Not Amina" }));
-    await api.post("/api/v1/auth/register").send(details());
+    await register("/api/v1/auth/register", details({ password: "attackers-pass-1", fullName: "Not Amina" }));
+    await register("/api/v1/auth/register", details());
     const [attackersLink, ownLink] = mailsTo("amina@example.com").map(linkIn);
 
     // the victim opens the attacker's link by mistake: their own password doesn't fit it
@@ -90,7 +117,7 @@ test("someone else signing up with your address can't choose your password", asy
 });
 
 test("a professional's application is made with the account", async () => {
-    const sent = await api.post("/api/v1/auth/register-professional").send(details({
+    const sent = await register("/api/v1/auth/register-professional", details({
         phone: "0712 345 678", application: { type: "therapist", licenseNumber: "KCPA-777", specialties: ["Grief"] },
     }));
     assert.equal(sent.status, 202);
@@ -105,7 +132,7 @@ test("a professional's application is made with the account", async () => {
 });
 
 test("sign-ups can't fill someone's inbox, and links run out", async () => {
-    for (let i = 0; i < 6; i++) assert.equal((await api.post("/api/v1/auth/register").send(details())).status, 202);
+    for (let i = 0; i < 6; i++) assert.equal((await register("/api/v1/auth/register", details())).status, 202);
     assert.equal(mailsTo("amina@example.com").length, 3);
     assert.ok(await mongoose.model("PendingSignup").countDocuments({ email: "amina@example.com" }) <= 3);
 
@@ -119,10 +146,10 @@ test("sign-ups can't fill someone's inbox, and links run out", async () => {
 test("without an email provider, signing up still makes the account at once", async () => {
     env.confirmSignups = false;
     try {
-        const made = await api.post("/api/v1/auth/register").send(details());
+        const made = await register("/api/v1/auth/register", details());
         assert.equal(made.status, 201);
         assert.ok(made.body.token);
-        assert.equal((await api.post("/api/v1/auth/register").send(details())).status, 409);
+        assert.equal((await register("/api/v1/auth/register", details())).status, 409);
     } finally {
         env.confirmSignups = true;
     }
