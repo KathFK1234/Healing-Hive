@@ -35,6 +35,9 @@ async function userFromRequest(req) {
     return user;
 }
 
+export const hasConsented = (user) => user.consent?.version === PRIVACY_VERSION;
+export const consentRequired = () => new ApiError(403, "CONSENT_REQUIRED", "Please read and agree to our privacy notice before carrying on");
+
 // Signed in, and agreed to the current privacy notice. What people keep here
 // includes health information, which Kenya's Data Protection Act 2019 only
 // lets us hold with consent. The web app asks first; this makes sure an old
@@ -42,9 +45,7 @@ async function userFromRequest(req) {
 export async function authenticate(req, res, next) {
     const user = await userFromRequest(req);
     if (!user) throw ApiError.unauthorized();
-    if (user.consent?.version !== PRIVACY_VERSION) {
-        throw new ApiError(403, "CONSENT_REQUIRED", "Please read and agree to our privacy notice before carrying on");
-    }
+    if (!hasConsented(user)) throw consentRequired();
     req.user = user;
     next();
 }

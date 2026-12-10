@@ -1,6 +1,7 @@
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
+import mongoose from "mongoose";
 import { start, stop, reset, signUp } from "./setup.js";
 import env from "../src/config/env.js";
 import { CRISIS_REPLY, DANGER_REPLY } from "../src/utils/crisis.js";
@@ -54,6 +55,29 @@ test("the companion asks Claude with the current API version, the key, and its s
     assert.deepEqual(received.body.output_config, { effort: "low" });
     assert.equal(received.body.messages.at(-1).content, "I had a long day");
     for (const removed of ["temperature", "top_p", "top_k"]) assert.ok(!(removed in received.body), `no ${removed}`);
+});
+
+// The privacy notice changed while the companion was open (#237)
+test("before agreeing to the privacy notice, a crisis message still gets help, and nothing is kept or sent on", async () => {
+    answer = { id: "msg_1", type: "message", role: "assistant", model: "m", content: [{ type: "text", text: "I'm here." }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } };
+    const person = await signUp(api);
+    await mongoose.model("User").updateOne({ _id: person.user._id }, { $unset: { consent: 1 } });
+
+    const help = await api.post("/api/v1/ai/messages").set(person.auth).send({ message: "I want to die" });
+    assert.equal(help.status, 201);
+    assert.equal(help.body.crisis, true);
+    assert.equal(help.body.reply.message, CRISIS_REPLY);
+    assert.ok(help.body.contacts.some((contact) => contact.phone === "1199"));
+    const danger = await api.post("/api/v1/ai/messages").set(person.auth).send({ message: "my uncle beats me" });
+    assert.equal(danger.body.reply.message, DANGER_REPLY);
+    assert.equal(received, null, "nothing went to the AI provider");
+    assert.equal(await mongoose.model("AiMessage").countDocuments(), 0);
+
+    const other = await api.post("/api/v1/ai/messages").set(person.auth).send({ message: "I had a long day" });
+    assert.equal(other.status, 403);
+    assert.equal(other.body.error.code, "CONSENT_REQUIRED");
+    assert.equal((await api.get("/api/v1/ai/messages").set(person.auth)).status, 403);
+    assert.equal(received, null);
 });
 
 test("a crisis message still gets the safety reply when the AI provider fails", async () => {

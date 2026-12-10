@@ -2,7 +2,7 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import aiController from "./ai.controller.js";
-import { authenticate } from "../../middleware/auth.js";
+import { authenticate, authenticateBeforeConsent } from "../../middleware/auth.js";
 import { validate } from "../../middleware/validate.js";
 import env from "../../config/env.js";
 import { looksLikeCrisis } from "../../utils/crisis.js";
@@ -33,10 +33,9 @@ const messageSchema = z.object({
     message: z.string().trim().min(1, "Type a message first").max(2000),
 });
 
-router.use(authenticate);
-
-router.get("/messages", aiController.getAiMessages);
-router.post("/messages", chatLimiter, validate({ body: messageSchema }), aiController.sendAiMessage);
-router.delete("/messages", aiController.clearAiMessages);
+router.get("/messages", authenticate, aiController.getAiMessages);
+// Agreement to the privacy notice is checked inside: a crisis message is answered even without it
+router.post("/messages", authenticateBeforeConsent, chatLimiter, validate({ body: messageSchema }), aiController.sendAiMessage);
+router.delete("/messages", authenticate, aiController.clearAiMessages);
 
 export default router;

@@ -1,4 +1,6 @@
+import mongoose from "mongoose";
 import AiMessage from "./aiMessage.model.js";
+import { hasConsented, consentRequired } from "../../middleware/auth.js";
 import { generateReply, isAiConfigured } from "./ai.service.js";
 import { safetyReplyFor, CRISIS_CONTACTS } from "../../utils/crisis.js";
 
@@ -12,6 +14,21 @@ async function sendAiMessage(req, res) {
     // reply ready that never depends on the AI provider.
     const safetyReply = safetyReplyFor(message);
     const crisis = safetyReply !== null;
+
+    // Not agreed to the privacy notice (it changed while the page was open):
+    // nothing is kept and nothing goes to the AI provider. Someone in crisis
+    // still gets the help contacts; anything else waits for their agreement.
+    if (!hasConsented(req.user)) {
+        if (!crisis) throw consentRequired();
+        const now = Date.now();
+        const unsaved = (role, text, createdAt) => ({ _id: new mongoose.Types.ObjectId(), role, message: text, crisis: role === "assistant", createdAt: new Date(createdAt) });
+        return res.status(201).json({
+            userMessage: unsaved("user", message, now),
+            reply: unsaved("assistant", safetyReply, now + 1),
+            crisis,
+            contacts: CRISIS_CONTACTS,
+        });
+    }
 
     let replyText;
     if (crisis && (req.overChatLimit || !isAiConfigured())) {
