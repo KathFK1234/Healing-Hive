@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import env from "../config/env.js";
 import ApiError from "../utils/ApiError.js";
-import User from "../modules/users/user.model.js";
+import User, { PRIVACY_VERSION } from "../modules/users/user.model.js";
 
 // Other short-lived tokens are signed with the same secret (the Google
 // connect flow's `state`), so a sign-in token says what it is for and only
@@ -35,7 +35,24 @@ async function userFromRequest(req) {
     return user;
 }
 
+// Signed in, and agreed to the current privacy notice. What people keep here
+// includes health information, which Kenya's Data Protection Act 2019 only
+// lets us hold with consent. The web app asks first; this makes sure an old
+// copy of it, or a request from anywhere else, cannot go around that.
 export async function authenticate(req, res, next) {
+    const user = await userFromRequest(req);
+    if (!user) throw ApiError.unauthorized();
+    if (user.consent?.version !== PRIVACY_VERSION) {
+        throw new ApiError(403, "CONSENT_REQUIRED", "Please read and agree to our privacy notice before carrying on");
+    }
+    req.user = user;
+    next();
+}
+
+// Signed in, agreed or not: only for what stays open to someone who has not
+// agreed (yet). That is their own account: agreeing, settings, downloading
+// their data or deleting it, and reading their own application.
+export async function authenticateBeforeConsent(req, res, next) {
     const user = await userFromRequest(req);
     if (!user) throw ApiError.unauthorized();
     req.user = user;

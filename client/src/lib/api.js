@@ -77,6 +77,8 @@ async function request(method, path, body, { file, fileType, asFile, waitMs = fi
 
   // An expired or invalid session: tell the auth context so it can sign out.
   if (failure.status === 401 && data?.error?.message && token) window.dispatchEvent(new Event('hh:signed-out'));
+  // The privacy notice changed while the app was open: show it again.
+  if (failure.code === 'CONSENT_REQUIRED') window.dispatchEvent(new Event('hh:consent-needed'));
 
   throw failure;
 }

@@ -2,7 +2,7 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import authController from "./auth.controller.js";
-import { authenticate } from "../../middleware/auth.js";
+import { authenticateBeforeConsent } from "../../middleware/auth.js";
 import { validate } from "../../middleware/validate.js";
 import env from "../../config/env.js";
 import { applySchema } from "../professionals/professional.schemas.js";
@@ -123,12 +123,14 @@ router.post("/confirm-email", authLimiter, validate({ body: confirmSchema }), au
 router.post("/forgot-password", resetLimiter, validate({ body: forgotSchema }), authController.forgotPassword);
 router.post("/reset-password", authLimiter, validate({ body: resetSchema }), authController.resetPassword);
 router.post("/login", authLimiter, validate({ body: loginSchema }), authController.login);
-router.get("/me", authenticate, authController.getProfile);
-router.patch("/me", authenticate, validate({ body: profileSchema }), authController.updateProfile);
-router.get("/me/data", authenticate, exportLimiter, authController.exportMyData);
+// Someone's own account stays open before they agree to the privacy notice:
+// they can agree, or download their data or delete it instead.
+router.get("/me", authenticateBeforeConsent, authController.getProfile);
+router.patch("/me", authenticateBeforeConsent, validate({ body: profileSchema }), authController.updateProfile);
+router.get("/me/data", authenticateBeforeConsent, exportLimiter, authController.exportMyData);
 // POST, not DELETE: it carries the password, and some proxies drop DELETE bodies
-router.post("/me/delete", authenticate, authLimiter, validate({ body: deleteSchema }), authController.deleteMe);
-router.post("/me/consent", authenticate, validate({ body: z.object({ consent }) }), authController.giveConsent);
-router.post("/change-password", authenticate, authLimiter, validate({ body: passwordSchema }), authController.changePassword);
+router.post("/me/delete", authenticateBeforeConsent, authLimiter, validate({ body: deleteSchema }), authController.deleteMe);
+router.post("/me/consent", authenticateBeforeConsent, validate({ body: z.object({ consent }) }), authController.giveConsent);
+router.post("/change-password", authenticateBeforeConsent, authLimiter, validate({ body: passwordSchema }), authController.changePassword);
 
 export default router;

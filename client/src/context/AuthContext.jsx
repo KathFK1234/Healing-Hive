@@ -41,6 +41,14 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('hh:signed-out', expire);
   }, [expire]);
 
+  // api.js fires this when the server wants agreement to the privacy notice
+  // first: the account, fetched again, then says so and the notice is shown.
+  useEffect(() => {
+    const recheck = () => queryClient.invalidateQueries({ queryKey: ['me'] });
+    window.addEventListener('hh:consent-needed', recheck);
+    return () => window.removeEventListener('hh:consent-needed', recheck);
+  }, [queryClient]);
+
   const value = useMemo(() => {
     const accept = ({ token: newToken, user }) => {
       tokenStore.set(newToken);

@@ -2,7 +2,7 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import professionalController from "./professional.controller.js";
-import { authenticate, requireRole } from "../../middleware/auth.js";
+import { authenticate, authenticateBeforeConsent, requireRole } from "../../middleware/auth.js";
 import { validate, validateId } from "../../middleware/validate.js";
 import { applySchema, updateSchema } from "./professional.schemas.js";
 import { readCertificate } from "./certificate.js";
@@ -33,12 +33,13 @@ const listSchema = z.object({
 });
 
 // The signed-in professional's own profile and application
-router.get("/me", authenticate, professionalController.getMyProfile);
+// Reading their own application stays open while the privacy notice waits for an answer
+router.get("/me", authenticateBeforeConsent, professionalController.getMyProfile);
 router.post("/apply", authenticate, requireRole("user"), validate({ body: applySchema }), professionalController.apply);
 router.patch("/me", authenticate, requireRole("therapist", "peer", "institution"), validate({ body: updateSchema }), professionalController.updateMyProfile);
 // The certificate that verifies a therapist or peer counsellor: only they and admins can read it
 router.put("/me/certificate", authenticate, certificateLimiter, readCertificate, professionalController.uploadCertificate);
-router.get("/me/certificate", authenticate, professionalController.downloadMyCertificate);
+router.get("/me/certificate", authenticateBeforeConsent, professionalController.downloadMyCertificate);
 
 // Answering an institution's invitation, or leaving one
 router.post("/me/institution", authenticate, requireRole("therapist", "peer"), validate({ body: z.object({ accept: z.boolean() }) }), professionalController.answerInvitation);

@@ -236,9 +236,37 @@ test("signing up needs a yes to the privacy notice, and older accounts are asked
     // an account from before the notice
     await mongoose.model("User").updateOne({ _id: person.user._id }, { $unset: { consent: 1 } });
     assert.equal((await api.get("/api/v1/auth/me").set(person.auth)).body.needsConsent, true);
+
+    // Until they agree, the API holds nothing new for them and shows nothing
+    // it holds (#236), whatever copy of the web app is asking...
+    const refused = [
+        await api.post("/api/v1/journal").set(person.auth).send({ content: "A hard day" }),
+        await api.post("/api/v1/moods").set(person.auth).send({ score: 2 }),
+        await api.post("/api/v1/ai/messages").set(person.auth).send({ message: "Hello" }),
+        await api.get("/api/v1/journal").set(person.auth),
+        await api.get("/api/v1/sessions/mine").set(person.auth),
+        await api.get("/api/v1/reminders").set(person.auth),
+    ];
+    for (const answer of refused) {
+        assert.equal(answer.status, 403);
+        assert.equal(answer.body.error.code, "CONSENT_REQUIRED");
+    }
+    assert.equal(await mongoose.model("Journal").countDocuments(), 0);
+    // ...while their own account stays open: they can download or delete instead
+    assert.equal((await api.get("/api/v1/auth/me/data").set(person.auth)).status, 200);
+    assert.equal((await api.patch("/api/v1/auth/me").set(person.auth).send({ preferredLanguage: "Swahili" })).status, 200);
+    assert.equal((await api.get("/api/v1/professionals/me").set(person.auth)).status, 200);
+    // and the public pages are as they are for anyone
+    assert.equal((await api.get("/api/v1/nuggets").set(person.auth)).status, 200);
+
     assert.equal((await api.post("/api/v1/auth/me/consent").set(person.auth).send({})).status, 400);
     const agreed = await api.post("/api/v1/auth/me/consent").set(person.auth).send({ consent: true });
     assert.equal(agreed.status, 200);
     assert.equal(agreed.body.needsConsent, false);
+    assert.equal((await api.post("/api/v1/journal").set(person.auth).send({ content: "A better day" })).status, 201);
+
+    // Agreeing to an older version of the notice is not agreeing to this one
+    await mongoose.model("User").updateOne({ _id: person.user._id }, { "consent.version": "2026-01-01" });
+    assert.equal((await api.get("/api/v1/journal").set(person.auth)).body.error.code, "CONSENT_REQUIRED");
     assert.equal((await api.post("/api/v1/auth/me/consent").send({ consent: true })).status, 401);
 });
