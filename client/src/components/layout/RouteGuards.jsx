@@ -36,14 +36,21 @@ export function Protected({ roles, allow }) {
   );
 }
 
+// What a signed-in person can still read before agreeing to the privacy notice
+const OPEN_BEFORE_CONSENT = ['/help', '/privacy'];
+
 // Pages anyone can open (directory, nuggets, events, help). Signed-in people
 // see them inside their own space; visitors see the public site around them.
+// Signed in, booking, saving and joining need agreement to the privacy notice
+// first, so it is asked for here too (Help and the notice itself stay open).
 export function Open() {
   const { user } = useAuth();
+  const location = useLocation();
+  const path = location.pathname.replace(/\/+$/, '') || '/';
   return (
     <AuthGate>
       {user
-        ? <AppLayout><Outlet /></AppLayout>
+        ? <AppLayout>{user.needsConsent && !OPEN_BEFORE_CONSENT.includes(path) ? <ConsentGate /> : <Outlet />}</AppLayout>
         : <PublicLayout><div className="container max-w-4xl py-12 sm:py-16"><Outlet /></div></PublicLayout>}
     </AuthGate>
   );
