@@ -42,6 +42,10 @@ function toFormValues(profile, type) {
 // professional and the licence number can only be set while applying. Pass
 // `type` to fix the kind (the sign-up flow asks for it on an earlier step).
 // Institutions get a much shorter form: they do not take sessions themselves.
+// On a phone the two times share the row (the clock button some desktop
+// browsers draw would leave no room for the time); from sm up each is 8rem.
+const phoneTime = 'min-w-0 flex-1 px-2.5 max-sm:[&::-webkit-calendar-picker-indicator]:hidden sm:w-32 sm:flex-none sm:px-4';
+
 export function ProfessionalForm({ profile, mode, type, mutation, submitLabel, onBack }) {
   const [form, setForm] = useState(() => toFormValues(profile, type));
   const set = (key) => (event) => setForm({ ...form, [key]: event.target.value });
@@ -155,16 +159,16 @@ export function ProfessionalForm({ profile, mode, type, mutation, submitLabel, o
             </div>
             <ul className="divide-y divide-border rounded-2xl border border-border">
               {form.hours.map((entry) => (
-                <li key={entry.day} className="flex flex-wrap items-center gap-4 px-5 py-4">
+                <li key={entry.day} className="flex flex-wrap items-center gap-4 px-4 py-4 sm:px-5">
                   <label className="flex w-40 items-center gap-3 font-semibold">
                     <input type="checkbox" className="h-5 w-5 accent-[hsl(var(--primary))]" checked={entry.on} onChange={(event) => setHours(entry.day, { on: event.target.checked })} />
                     {DAY_NAMES[entry.day]}
                   </label>
                   {entry.on ? (
-                    <div className="flex items-center gap-2">
-                      <Input type="time" aria-label={`${DAY_NAMES[entry.day]} start`} className="w-32" value={entry.start} onChange={(event) => setHours(entry.day, { start: event.target.value })} />
+                    <div className="flex w-full items-center gap-1.5 sm:w-auto sm:gap-2">
+                      <Input type="time" aria-label={`${DAY_NAMES[entry.day]} start`} className={phoneTime} value={entry.start} onChange={(event) => setHours(entry.day, { start: event.target.value })} />
                       <span className="text-muted-foreground">to</span>
-                      <Input type="time" aria-label={`${DAY_NAMES[entry.day]} end`} className="w-32" value={entry.end} onChange={(event) => setHours(entry.day, { end: event.target.value })} />
+                      <Input type="time" aria-label={`${DAY_NAMES[entry.day]} end`} className={phoneTime} value={entry.end} onChange={(event) => setHours(entry.day, { end: event.target.value })} />
                     </div>
                   ) : (
                     <span className="text-muted-foreground">Not available</span>

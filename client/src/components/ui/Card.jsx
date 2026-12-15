@@ -1,8 +1,8 @@
-import classNames from 'classnames';
+import { cn } from '../../lib/cn.js';
 
 export function Card({ as: Tag = 'div', className, children, ...props }) {
   return (
-    <Tag className={classNames('rounded-3xl border border-border bg-card p-6 sm:p-8', className)} {...props}>
+    <Tag className={cn('rounded-3xl border border-border bg-card p-6 sm:p-8', className)} {...props}>
       {children}
     </Tag>
   );
@@ -11,7 +11,7 @@ export function Card({ as: Tag = 'div', className, children, ...props }) {
 // A titled block on a page, with an optional action on the right.
 export function Section({ title, icon: Icon, action, children, className }) {
   return (
-    <section className={classNames('space-y-4', className)}>
+    <section className={cn('space-y-4', className)}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-xl">
           {Icon && <Icon className="h-5 w-5 text-primary" aria-hidden="true" />}

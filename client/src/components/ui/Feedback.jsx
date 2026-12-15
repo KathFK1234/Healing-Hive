@@ -1,4 +1,4 @@
-import classNames from 'classnames';
+import { cn } from '../../lib/cn.js';
 import { Loader2, CircleAlert } from 'lucide-react';
 import { Button } from './Button';
 
@@ -13,7 +13,7 @@ const tones = {
 
 export function Badge({ tone = 'neutral', icon: Icon, className, children }) {
   return (
-    <span className={classNames('inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold', tones[tone], className)}>
+    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold', tones[tone], className)}>
       {Icon && <Icon className="h-3.5 w-3.5" aria-hidden="true" />}
       {children}
     </span>
@@ -33,7 +33,7 @@ export function Avatar({ name = '', size = 'md', className }) {
   return (
     <span
       aria-hidden="true"
-      className={classNames('inline-flex shrink-0 items-center justify-center rounded-full bg-primary-soft font-bold text-primary', sizes[size], className)}
+      className={cn('inline-flex shrink-0 items-center justify-center rounded-full bg-primary-soft font-bold text-primary', sizes[size], className)}
     >
       {initials || '?'}
     </span>
@@ -42,7 +42,7 @@ export function Avatar({ name = '', size = 'md', className }) {
 
 export function Spinner({ label = 'Loading', className }) {
   return (
-    <div role="status" className={classNames('flex items-center justify-center gap-2 py-10 text-muted-foreground', className)}>
+    <div role="status" className={cn('flex items-center justify-center gap-2 py-10 text-muted-foreground', className)}>
       <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
       <span>{label}…</span>
     </div>

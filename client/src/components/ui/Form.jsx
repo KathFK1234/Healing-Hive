@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import classNames from 'classnames';
+import { cn } from '../../lib/cn.js';
 
 const control =
   'w-full rounded-2xl border border-border bg-card px-4 text-base text-foreground ' +
@@ -11,7 +11,7 @@ export function Field({ label, hint, error, children, className }) {
   const id = useId();
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
-    <div className={classNames('space-y-2', className)}>
+    <div className={cn('space-y-2', className)}>
       <label htmlFor={id} className="block text-sm font-semibold">{label}</label>
       {children({ id, 'aria-describedby': describedBy, 'aria-invalid': error ? true : undefined })}
       {hint && !error && <p id={`${id}-hint`} className="text-sm text-muted-foreground">{hint}</p>}
@@ -21,15 +21,15 @@ export function Field({ label, hint, error, children, className }) {
 }
 
 export function Input({ className, ...props }) {
-  return <input className={classNames(control, 'h-12', className)} {...props} />;
+  return <input className={cn(control, 'h-12', className)} {...props} />;
 }
 
 export function Textarea({ className, rows = 4, ...props }) {
-  return <textarea rows={rows} className={classNames(control, 'py-3 leading-relaxed', className)} {...props} />;
+  return <textarea rows={rows} className={cn(control, 'py-3 leading-relaxed', className)} {...props} />;
 }
 
 export function Select({ className, children, ...props }) {
-  return <select className={classNames(control, 'h-12 pr-8', className)} {...props}>{children}</select>;
+  return <select className={cn(control, 'h-12 pr-8', className)} {...props}>{children}</select>;
 }
 
 // A pill that toggles on and off. Used for filters and multi-choice lists.
@@ -38,7 +38,7 @@ export function Chip({ selected, className, children, ...props }) {
     <button
       type="button"
       aria-pressed={selected}
-      className={classNames(
+      className={cn(
         'inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold transition-colors',
         selected
           ? 'border-primary bg-primary text-primary-foreground'

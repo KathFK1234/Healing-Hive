@@ -336,7 +336,7 @@ function People() {
         ) : (
           <>
             <p className="mb-3 text-sm text-muted-foreground">{total} {total === 1 ? 'person' : 'people'}{q ? ' found' : ''}, newest first</p>
-            <Card className="overflow-x-auto p-0">
+            <Card className="overflow-x-auto p-0 sm:p-0">
               <table className="w-full text-left text-sm">
                 <caption className="sr-only">People who have signed up, newest first</caption>
                 <thead className="border-b border-border text-muted-foreground">

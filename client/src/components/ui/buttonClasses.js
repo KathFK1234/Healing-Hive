@@ -1,4 +1,4 @@
-import classNames from 'classnames';
+import { cn } from '../../lib/cn.js';
 
 const base =
   'inline-flex items-center justify-center gap-2 whitespace-nowrap max-[22.4375rem]:h-auto max-[22.4375rem]:min-h-10 max-[22.4375rem]:whitespace-normal max-[22.4375rem]:py-2 max-[22.4375rem]:text-center rounded-full font-semibold transition-colors ' +
@@ -13,10 +13,8 @@ const variants = {
 };
 
 // Generous sizes: nothing here is smaller than a comfortable touch target.
-// `icon` is a round button holding only an icon (give it an aria-label). It has
-// no side padding of its own: a padding class passed in className cannot
-// reliably undo a size's padding, because both stay on the element and the
-// stylesheet's order picks the winner.
+// `icon` is a round button holding only an icon (give it an aria-label), with
+// no side padding to squeeze the icon.
 export const sizes = {
   sm: 'h-10 px-4 text-sm',
   md: 'h-12 px-6 text-base',
@@ -25,5 +23,5 @@ export const sizes = {
 };
 
 export function buttonClasses({ variant = 'primary', size = 'md', className } = {}) {
-  return classNames(base, variants[variant], sizes[size], className);
+  return cn(base, variants[variant], sizes[size], className);
 }
