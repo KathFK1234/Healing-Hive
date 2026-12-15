@@ -142,7 +142,7 @@ client/                  React + Vite + Tailwind web app
                          when the API can't be reached
     context/             who is signed in
     lib/                 API client (and how it reads failures), date and money
-                         formatting, option lists; *.test.js beside them, run by npm test
+                         formatting, option lists, class merging (cn); *.test.js beside them, run by npm test
 ```
 
 To add a feature: create a folder in `server/src/modules/`, mount its routes in `server/src/routes.js`, then add a page in `client/src/pages/` and a route in `client/src/App.jsx`.
@@ -157,6 +157,7 @@ To add a feature: create a folder in `server/src/modules/`, mount its routes in 
 - **Requests are limited per address**: 600 a minute, 120 of them writes, on top of the tighter limits on sign-in, resets, certificates and chat. `/health` and `/crisis-contacts` stay outside, and a crisis message past the 15-a-minute chat limit still gets the safety reply. The limits live in memory, so they assume one running instance.
 - **Times are East Africa Time** (UTC+3, no daylight saving) for working hours, slots and reminders.
 - **Colours come from design tokens** in `client/src/index.css`, with light and dark values. Use the Tailwind names (`bg-primary`, `text-muted-foreground`, `bg-honey-soft`), not hex values.
+- **A class passed to a shared component wins.** The components in `components/ui/` join classes with `cn()` (`client/src/lib/cn.js`, tailwind-merge), so `<Card className="p-0 sm:p-0">` really drops the card's padding; with plain joining, the stylesheet's order would decide. An icon-only button is `<Button size="icon" aria-label="...">`.
 
 ## Not built yet
 
