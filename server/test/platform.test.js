@@ -1,7 +1,7 @@
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
-import { start, stop, reset, signUp, makeAdmin, makeProfessional, uploadCertificate, PDF } from "./setup.js";
+import { start, stop, reset, signUp, makeAdmin, makeProfessional, uploadCertificate, PDF, PRODUCTION_MONGODB } from "./setup.js";
 
 const { outbox } = await import("../src/utils/mailer.js");
 const { openSlots } = await import("../src/modules/professionals/slots.js");
@@ -11,6 +11,11 @@ let api;
 before(async () => { api = await start(); });
 after(stop);
 beforeEach(async () => { await reset(); outbox.length = 0; });
+
+test("the tests run on the MongoDB version production runs", async () => {
+    const { version } = await mongoose.connection.db.admin().command({ buildInfo: 1 });
+    assert.equal(version, PRODUCTION_MONGODB);
+});
 
 const lastMailTo = (email) => outbox.filter((mail) => mail.to === email).at(-1);
 

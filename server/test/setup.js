@@ -12,9 +12,13 @@ const { createApp } = await import("../src/app.js");
 const { connectDb, disconnectDb } = await import("../src/config/db.js");
 
 let mongo;
+export const PRODUCTION_MONGODB = "8.0.38";
 
 export async function start() {
-    mongo = await MongoMemoryServer.create();
+    // The version production runs (Railway's MongoDB, see its log), so a query
+    // that only a newer server understands fails here first. Raise it with
+    // production's.
+    mongo = await MongoMemoryServer.create({ binary: { version: PRODUCTION_MONGODB } });
     await connectDb(mongo.getUri());
     await mongoose.connection.syncIndexes();
     return request(createApp());
