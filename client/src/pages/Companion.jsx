@@ -172,7 +172,7 @@ const Companion = () => {
                   }}
                   className="max-h-32 min-h-11 flex-1 resize-none rounded-xl border border-border bg-card px-3.5 py-2.5 text-base focus-visible:ring-offset-0"
                 />
-                <Button type="submit" aria-label="Send" className="w-11 px-0" disabled={!input.trim()} loading={send.isPending}>
+                <Button type="submit" aria-label="Send" size="icon" disabled={!input.trim()} loading={send.isPending}>
                   {!send.isPending && <SendHorizontal className="h-5 w-5" aria-hidden="true" />}
                 </Button>
               </div>
