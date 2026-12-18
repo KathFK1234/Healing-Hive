@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Eye, FileText, KeyRound, Phone, Share2, Trash2, Undo2 } from 'lucide-react';
 import { api, API_ORIGIN } from '@/lib/api';
 import { CRISIS_CONTACTS, telHref } from '@/lib/crisis';
+import { INTAKE_FIELDS } from '@/lib/intake';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { Badge, Button, Card, ConfirmModal, Field, FormError, Input, Modal, Select, Textarea, useToast } from '@/components/ui';
 
@@ -12,15 +13,6 @@ import { Badge, Button, Card, ConfirmModal, Field, FormError, Input, Modal, Sele
 // (INTAKE_NOTES_ENABLED, read from GET /features); while it is off none of
 // this shows and its routes answer 404.
 
-// server/src/modules/intake/intake.service.js has the same fields and limits
-export const INTAKE_FIELDS = [
-  { key: 'whatBringsYou', label: 'What brings me', max: 1000, rows: 3 },
-  { key: 'hopes', label: 'What I hope for', max: 1000, rows: 3 },
-  { key: 'avoid', label: 'Things to avoid', max: 1000, rows: 3 },
-  { key: 'language', label: 'Preferred language', max: 60 },
-  { key: 'pronouns', label: 'Pronouns', max: 40 },
-  { key: 'freeText', label: 'Anything else', max: 2000, rows: 4 },
-];
 
 export function useIntakeEnabled() {
   const features = useQuery({ queryKey: ['features'], queryFn: () => api.get('/features'), staleTime: Infinity });

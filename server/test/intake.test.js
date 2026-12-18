@@ -8,6 +8,8 @@ const { CRISIS_REPLY } = await import("../src/utils/crisis.js");
 const { mcpLoaded } = await import("../src/modules/intake/mcp.js");
 const { PRIVACY_VERSION } = await import("../src/modules/users/user.model.js");
 const { createApp } = await import("../src/app.js");
+const { FIELDS } = await import("../src/modules/intake/intake.service.js");
+const { INTAKE_FIELDS } = await import("../../client/src/lib/intake.js");
 
 let api;
 before(async () => { api = await start(); });
@@ -43,6 +45,13 @@ async function setting() {
     const token = await keyFor(client);
     return { admin, therapist, client, token };
 }
+
+test("the web app shows the same note fields, labels and limits as the API", () => {
+    assert.deepEqual(
+        INTAKE_FIELDS.map(({ key, label, max }) => ({ key, label, max })),
+        Object.entries(FIELDS).map(([key, { label, max }]) => ({ key, label, max })),
+    );
+});
 
 test("while switched off, nothing about intake notes exists", async () => {
     env.intakeNotesEnabled = false;

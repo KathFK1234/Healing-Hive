@@ -15,7 +15,8 @@ export function requireIntake(req, res, next) {
     next();
 }
 
-// What a note can hold: only what the person says about themselves. There is
+// What a note can hold: only what the person says about themselves. The web
+// app's copy is client/src/lib/intake.js (tests keep the two in step). There is
 // deliberately no field for a diagnosis, a trait, a risk level or anything
 // else someone (or something) has concluded about them.
 export const FIELDS = {
