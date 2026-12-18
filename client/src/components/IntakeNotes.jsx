@@ -68,7 +68,9 @@ function NoteCard({ note, onEdit, onShare, onDelete }) {
           ? <Badge tone={note.share.ended ? 'neutral' : 'success'}>{note.share.ended ? 'Booking cancelled' : `Shared with ${note.share.therapist}`}</Badge>
           : <Badge>Draft: only you can see it</Badge>}
       </div>
-      <div className="mt-3"><NoteFields fields={note.fields} /></div>
+      {note.unreadable
+        ? <p className="mt-3 text-sm">This note can no longer be opened, so it can't be read or shared. Please delete it.</p>
+        : <div className="mt-3"><NoteFields fields={note.fields} /></div>}
       {note.safety && <div className="mt-4"><SafetyMessage safety={note.safety} /></div>}
       {note.share?.ended && (
         <p className="mt-3 text-sm">That booking was cancelled, so the therapist can no longer open this note. Take it back to share it for another session.</p>
@@ -90,7 +92,7 @@ function NoteCard({ note, onEdit, onShare, onDelete }) {
           <Button variant="outline" size="sm" loading={takeBack.isPending} onClick={() => takeBack.mutate()}>
             <Undo2 className="h-4 w-4" aria-hidden="true" /> Take it back
           </Button>
-        ) : (
+        ) : !note.unreadable && (
           <>
             <Button size="sm" onClick={() => onShare(note)}><Share2 className="h-4 w-4" aria-hidden="true" /> Share with my therapist</Button>
             <Button variant="outline" size="sm" onClick={() => onEdit(note)}>Edit</Button>

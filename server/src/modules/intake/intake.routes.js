@@ -8,7 +8,7 @@ import ApiError from "../../utils/ApiError.js";
 import { authenticate, requireRole } from "../../middleware/auth.js";
 import { validate, validateId, objectId } from "../../middleware/validate.js";
 import {
-    requireIntake, noteFieldsSchema, sealFields, openFields, safetyFor, live, draftExpiry, sessionEnd, shareExpiry,
+    requireIntake, noteFieldsSchema, sealFields, tryOpenFields, safetyFor, live, draftExpiry, sessionEnd, shareExpiry,
     newToken, hashToken, ownerView, nameOf, MAX_TOKENS, TOKEN_DAYS,
 } from "./intake.service.js";
 
@@ -83,7 +83,9 @@ router.post("/notes/:id/share", client, validateId, validate({ body: shareSchema
 
     // Words that need the safety reply are never passed on without the person
     // seeing it first and choosing to share anyway
-    const safety = safetyFor(openFields(note));
+    const fields = tryOpenFields(note);
+    if (!fields) throw ApiError.conflict("This note can no longer be opened, so it can't be shared. Please delete it");
+    const safety = safetyFor(fields);
     if (safety && !req.body.confirmSafety) {
         return res.status(409).json({ error: { code: "SAFETY_CHECK", message: "Before you share this, please read this message", details: [] }, safety });
     }
@@ -173,7 +175,8 @@ router.get("/sessions/:id", therapist, validateId, async (req, res) => {
     const note = notes[0];
     if (!note) throw ApiError.notFound("Note");
     await IntakeNote.updateOne({ _id: note._id }, { $push: { views: { $each: [{ viewer: req.user._id, at: new Date() }], $slice: -100 } } });
-    const fields = openFields(note);
+    const fields = tryOpenFields(note);
+    if (!fields) throw ApiError.notFound("Note");
     res.set("Cache-Control", "no-store");
     // Plain text only: the web app shows it as text, never as HTML or links
     res.json({

@@ -158,9 +158,30 @@ test("a note is encrypted at rest and only opens for its owner", async () => {
     const other = await signUp(api);
     // Moved onto someone else's record, the sealed text no longer opens
     await mongoose.connection.collection("intakenotes").updateOne({ _id: raw._id }, { $set: { user: new mongoose.Types.ObjectId(other.user._id) } });
-    const res = await api.get("/api/v1/intake/notes").set(other.auth);
-    assert.equal(res.status, 500);
+    const [moved] = await notesOf(other);
+    assert.equal(moved.unreadable, true);
+    assert.equal(moved.fields, null);
     assert.deepEqual(await notesOf(client), []);
+});
+
+test("a note that can no longer be opened breaks nothing, and can be deleted", async () => {
+    const { client, therapist, token } = await setting();
+    await draft(token, { hopes: "Readable" });
+    await draft(token, { hopes: "Soon unreadable" });
+    const session = await book(client, therapist);
+    const [damaged, readable] = await notesOf(client);
+    await api.post(`/api/v1/intake/notes/${readable._id}/share`).set(client.auth).send({ sessionId: session._id });
+    // As after JWT_SECRET is changed: the sealed text no longer opens
+    await mongoose.connection.collection("intakenotes").updateMany({}, { $set: { sealed: "AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAA.AAAA" } });
+
+    const list = await notesOf(client);
+    assert.deepEqual(list.map((note) => note.unreadable), [true, true]);
+    const file = await api.get("/api/v1/auth/me/data").set(client.auth);
+    assert.equal(file.status, 200, "the download still works");
+    assert.equal(JSON.parse(file.text).intakeNotes[0].unreadable, true);
+    assert.equal((await api.post(`/api/v1/intake/notes/${damaged._id}/share`).set(client.auth).send({ sessionId: session._id })).status, 409);
+    assert.equal((await api.get(`/api/v1/intake/sessions/${session._id}`).set(therapist.auth)).status, 404);
+    assert.equal((await api.delete(`/api/v1/intake/notes/${damaged._id}`).set(client.auth)).status, 200);
 });
 
 test("drafts are checked: no empty notes, limits on length, control characters removed, five at most", async () => {

@@ -54,6 +54,15 @@ export const shareExpiry = (session) => new Date(sessionEnd(session).getTime() +
 
 export const sealFields = (userId, fields) => seal(PURPOSE, JSON.stringify(fields), userId);
 export const openFields = (note) => JSON.parse(unseal(PURPOSE, note.sealed, note.user._id ?? note.user));
+// null when the note can no longer be opened (JWT_SECRET changed, or a
+// damaged record): one such note must not break the list or the download
+export function tryOpenFields(note) {
+    try {
+        return openFields(note);
+    } catch {
+        return null;
+    }
+}
 
 // The safety reply the companion gives, when anything in the note needs it
 export function safetyFor(fields) {
@@ -73,13 +82,14 @@ export async function ownerView(note) {
         { path: "share.session", select: "scheduledAt durationMinutes status" },
         { path: "views.viewer", select: "fullName" },
     ]);
-    const fields = openFields(note);
+    const fields = tryOpenFields(note);
     return {
         _id: note._id,
         status: note.status,
         from: note.from,
         fields,
-        safety: safetyFor(fields),
+        unreadable: fields === null,
+        safety: fields && safetyFor(fields),
         createdAt: note.createdAt,
         updatedAt: note.updatedAt,
         expiresAt: note.expiresAt,
