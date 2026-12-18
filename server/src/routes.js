@@ -14,6 +14,7 @@ import adminRoutes from "./modules/admin/admin.routes.js";
 import reviewRoutes from "./modules/reviews/review.routes.js";
 import institutionRoutes from "./modules/institutions/institution.routes.js";
 import googleRoutes from "./modules/google/google.routes.js";
+import intakeRoutes from "./modules/intake/intake.routes.js";
 import { CRISIS_CONTACTS } from "./utils/crisis.js";
 import env from "./config/env.js";
 
@@ -30,6 +31,9 @@ router.get("/health", (req, res) => {
     res.status(code).json({ status, commit: env.RAILWAY_GIT_COMMIT_SHA || null });
 });
 router.get("/crisis-contacts", (req, res) => res.json(CRISIS_CONTACTS));
+// Which optional features are switched on, so the web app shows only those.
+// Always answers, so the app never has to probe a route that may not exist.
+router.get("/features", (req, res) => res.json({ intakeNotes: env.intakeNotesEnabled }));
 
 // Everything below shares a limit per address, set high because a campus or a
 // mobile network puts many people behind one. Health and the crisis contacts
@@ -60,5 +64,6 @@ router.use("/admin", adminRoutes);
 router.use("/reviews", reviewRoutes);
 router.use("/institutions", institutionRoutes);
 router.use("/google", googleRoutes);
+router.use("/intake", intakeRoutes);
 
 export default router;

@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { LANGUAGES, PROFESSIONAL_TYPES } from '@/lib/options';
 import { Button, Card, Field, FormError, Input, Modal, PageHeader, Select, useToast } from '@/components/ui';
 import { PasswordInput } from '@/components/PasswordInput';
+import { IntakeNotesCard, useIntakeEnabled } from '@/components/IntakeNotes';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 const SettingsPage = () => {
@@ -14,6 +15,7 @@ const SettingsPage = () => {
   const { user, signOut, acceptSession } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
+  const intakeEnabled = useIntakeEnabled();
 
   const [profile, setProfile] = useState({ fullName: user.fullName, phone: user.phone || '', preferredLanguage: user.preferredLanguage || 'English' });
   const saveProfile = useMutation({
@@ -108,6 +110,8 @@ const SettingsPage = () => {
       ) : (
         <p className="text-sm text-muted-foreground">Account type: {PROFESSIONAL_TYPES[user.role] || 'Administrator'}</p>
       )}
+
+      {user.role === 'user' && intakeEnabled && <IntakeNotesCard />}
 
       <Card>
         <h2 className="text-lg">Your data</h2>

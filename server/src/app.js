@@ -3,6 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import env from "./config/env.js";
 import routes from "./routes.js";
+import mcpRoutes from "./modules/intake/mcp.js";
 import { notFound, errorHandler } from "./middleware/error.js";
 
 // Builds the Express app without starting it, so tests can drive it directly.
@@ -32,6 +33,8 @@ export function createApp({ database } = {}) {
 
     // Routes. Versioned so the API can change later without breaking old clients.
     app.use("/api/v1", routes);
+    // People's own AI assistants write intake note drafts here (off by default)
+    app.use("/mcp", mcpRoutes);
 
     app.use(notFound);
     app.use(errorHandler);

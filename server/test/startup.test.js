@@ -37,6 +37,26 @@ test("missing or wrong settings are named before anything starts", () => {
     assert.match(notMongo.stderr, /MONGO_URI must start with mongodb:\/\/ or mongodb\+srv:\/\//);
 });
 
+// Reads the settings the way the server does at startup, and prints the flag
+function intakeFlag(value) {
+    return spawnSync(process.execPath, ["--input-type=module", "-e", 'const { default: env } = await import("./src/config/env.js"); console.log(env.intakeNotesEnabled);'], {
+        cwd: serverDir,
+        encoding: "utf8",
+        timeout: 20000,
+        env: { PATH: process.env.PATH, DOTENV_CONFIG_PATH: "/nonexistent", MONGO_URI: "mongodb://127.0.0.1:1/x", JWT_SECRET: "x".repeat(32), ...(value !== undefined && { INTAKE_NOTES_ENABLED: value }) },
+    });
+}
+
+test("intake notes are off unless INTAKE_NOTES_ENABLED is exactly true", () => {
+    assert.equal(intakeFlag(undefined).stdout.trim(), "false");
+    assert.equal(intakeFlag("").stdout.trim(), "false");
+    assert.equal(intakeFlag("false").stdout.trim(), "false");
+    assert.equal(intakeFlag("true").stdout.trim(), "true");
+    const typo = intakeFlag("yes");
+    assert.equal(typo.status, 1);
+    assert.match(typo.stderr, /INTAKE_NOTES_ENABLED must be "true", "false" or empty/);
+});
+
 test("Railway's MONGO_URL is used when MONGO_URI is not set", () => {
     const result = runSeed({ MONGO_URL: "mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=500" });
     assert.equal(result.status, 1);

@@ -41,6 +41,11 @@ const schema = z.object({
     ADMIN_EMAIL: z.string().optional(),
     ADMIN_PASSWORD: z.string().optional(),
 
+    // Intake notes over MCP (README "Intake notes over MCP"). Off unless
+    // exactly "true": it stays off until the legal and clinical checks there are
+    // done. Empty (as in .env.example) is off too; anything else is a mistake.
+    INTAKE_NOTES_ENABLED: z.enum(["true", "false", ""], { error: 'INTAKE_NOTES_ENABLED must be "true", "false" or empty' }).default(""),
+
     // Set by Railway on each deployment: the git commit it built
     RAILWAY_GIT_COMMIT_SHA: z.string().optional(),
 });
@@ -68,6 +73,8 @@ const env = {
     // address that already has an account) only when email can be sent.
     // Tests switch it on and off.
     confirmSignups: Boolean(parsed.data.BREVO_API_KEY || parsed.data.SMTP_HOST),
+    // Read on every request, so tests can switch it on and off
+    intakeNotesEnabled: parsed.data.INTAKE_NOTES_ENABLED === "true",
 };
 
 export default env;

@@ -11,6 +11,9 @@ import Reminder from "../reminders/reminder.model.js";
 import AiMessage from "../ai/aiMessage.model.js";
 import Event from "../events/event.model.js";
 import Nugget from "../nuggets/nugget.model.js";
+import IntakeNote from "../intake/intakeNote.model.js";
+import IntakeToken from "../intake/intakeToken.model.js";
+import { ownerView, live, draftExpiry } from "../intake/intake.service.js";
 import { cancelUpcomingSessions } from "../sessions/cancel.js";
 import { cancelMeeting } from "../sessions/meeting.js";
 import { when } from "../sessions/session.controller.js";
@@ -73,6 +76,20 @@ export async function exportAccount(user) {
         nuggetsYouWrote: nuggetsWritten.map(({ __v, author, ...nugget }) => nugget),
     };
 
+    // Intake notes (in the clear, as the person sees them) and the keys their
+    // assistants use: names and dates only, never the key or its hash
+    const [intakeNotes, intakeKeys] = await Promise.all([
+        IntakeNote.find({ user: id, ...live() }).sort({ createdAt: 1 }),
+        IntakeToken.find({ user: id, ...live() }).sort({ createdAt: 1 }).lean(),
+    ]);
+    if (intakeNotes.length || intakeKeys.length) {
+        data.intakeNotes = await Promise.all(intakeNotes.map(async (note) => {
+            const { _id, safety, ...rest } = await ownerView(note);
+            return rest;
+        }));
+        data.intakeKeys = intakeKeys.map(({ name, scope, createdAt, lastUsedAt, expiresAt }) => ({ name, scope, createdAt, lastUsedAt, expiresAt }));
+    }
+
     if (professional) {
         const { google, ...profile } = plain(professional);
         const [certificate, held, ratings] = await Promise.all([
@@ -113,6 +130,8 @@ export async function deleteAccount(user) {
             }
         }
         forget(professional._id);
+        // Notes clients shared with them go back to being the clients' drafts
+        await IntakeNote.updateMany({ "share.professional": professional._id }, { status: "draft", $unset: { share: 1 }, expiresAt: draftExpiry() });
         await Certificate.deleteMany({ professional: professional._id });
         await Review.deleteMany({ professional: professional._id });
         await Professional.updateMany({ institution: professional._id }, { $unset: { institution: 1, institutionStatus: 1 } });
@@ -166,6 +185,8 @@ export async function deleteAccount(user) {
         Journal.deleteMany({ user: id }),
         Reminder.deleteMany({ user: id }),
         AiMessage.deleteMany({ user: id }),
+        IntakeNote.deleteMany({ user: id }),
+        IntakeToken.deleteMany({ user: id }),
         Event.updateMany({ participants: id }, { $pull: { participants: id } }),
         Nugget.updateMany({ author: id }, { $unset: { author: 1 } }),
     ]);

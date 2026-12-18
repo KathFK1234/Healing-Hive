@@ -12,6 +12,7 @@ import { useAuth } from '@/context/AuthContext';
 import { RatingSummary } from '@/components/Stars';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { JoinButton, SessionActions, SessionCard } from './Sessions';
+import { IntakeNoteButton, useIntakeEnabled, useSharedIntake } from '@/components/IntakeNotes';
 
 const calendarMessages = {
   connected: ['Google Calendar connected', 'success'],
@@ -144,6 +145,10 @@ function Invitation({ profile }) {
 function AssignedSessions() {
   const toast = useToast();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  // Intake notes reach verified therapists only, and only when switched on
+  const intakeEnabled = useIntakeEnabled();
+  const withIntake = useSharedIntake(intakeEnabled && user.role === 'therapist');
   const [notesFor, setNotesFor] = useState(null);
   const [notes, setNotes] = useState('');
   const [cancelling, setCancelling] = useState(null);
@@ -203,7 +208,10 @@ function AssignedSessions() {
         {session.clientNote && (
           <p className="mt-5 rounded-2xl bg-muted px-5 py-4"><span className="font-semibold">From the client: </span>{session.clientNote}</p>
         )}
-        <SessionActions>{actions}</SessionActions>
+        <SessionActions>
+          {actions}
+          {withIntake.has(session._id) && <IntakeNoteButton session={session} clientName={session.client?.fullName || 'the client'} />}
+        </SessionActions>
       </SessionCard>
     </li>
   );

@@ -3,7 +3,9 @@
 import { errorForAnswer, errorForNoAnswer, isOutage } from './apiError';
 import { outage } from './outage';
 
-const BASE_URL = `${import.meta.env.VITE_API_URL || ''}/api/v1`;
+// Where the API lives: another origin on GitHub Pages, this one in development
+export const API_ORIGIN = import.meta.env.VITE_API_URL || '';
+const BASE_URL = `${API_ORIGIN}/api/v1`;
 const TOKEN_KEY = 'hh-token';
 
 export const tokenStore = {
