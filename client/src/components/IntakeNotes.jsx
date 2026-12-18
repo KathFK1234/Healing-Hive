@@ -57,6 +57,12 @@ function SafetyMessage({ safety, announce = false }) {
 function NoteCard({ note, onEdit, onShare, onDelete }) {
   const toast = useToast();
   const queryClient = useQueryClient();
+  // Which note a button acts on, for screen readers, after the visible words:
+  // how the note begins, which tells two notes of the same day apart
+  const start = note.fields && INTAKE_FIELDS.map(({ key }) => note.fields[key]).find(Boolean);
+  const which = start
+    ? `note starting "${start.length > 40 ? `${start.slice(0, 40).trimEnd()}…` : start}"`
+    : `note from ${formatDateTime(note.createdAt)}`;
   const takeBack = useMutation({
     mutationFn: () => api.post(`/intake/notes/${note._id}/unshare`),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['intake', 'notes'] }); toast('Taken back. The therapist can no longer open it'); },
@@ -91,16 +97,16 @@ function NoteCard({ note, onEdit, onShare, onDelete }) {
       )}
       <div className="mt-4 flex flex-wrap gap-2">
         {note.share ? (
-          <Button variant="outline" size="sm" loading={takeBack.isPending} onClick={() => takeBack.mutate()}>
+          <Button variant="outline" size="sm" aria-label={`Take it back: ${which}`} loading={takeBack.isPending} onClick={() => takeBack.mutate()}>
             <Undo2 className="h-4 w-4" aria-hidden="true" /> Take it back
           </Button>
         ) : !note.unreadable && (
           <>
-            <Button size="sm" onClick={() => onShare(note)}><Share2 className="h-4 w-4" aria-hidden="true" /> Share with my therapist</Button>
-            <Button variant="outline" size="sm" onClick={() => onEdit(note)}>Edit</Button>
+            <Button size="sm" aria-label={`Share with my therapist: ${which}`} onClick={() => onShare(note)}><Share2 className="h-4 w-4" aria-hidden="true" /> Share with my therapist</Button>
+            <Button variant="outline" size="sm" aria-label={`Edit ${which}`} onClick={() => onEdit(note)}>Edit</Button>
           </>
         )}
-        <Button variant="ghost" size="sm" onClick={() => onDelete(note)}><Trash2 className="h-4 w-4" aria-hidden="true" /> Delete</Button>
+        <Button variant="ghost" size="sm" aria-label={`Delete ${which}`} onClick={() => onDelete(note)}><Trash2 className="h-4 w-4" aria-hidden="true" /> Delete</Button>
       </div>
     </li>
   );
@@ -208,7 +214,7 @@ function Keys() {
           {keys.data.map((key) => (
             <li key={key._id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-muted px-4 py-2 text-sm">
               <span><KeyRound className="mr-1 inline h-4 w-4" aria-hidden="true" /><span className="font-semibold">{key.name}</span> · works until {formatDate(key.expiresAt)}{key.lastUsedAt && `, last used ${formatDate(key.lastUsedAt)}`}</span>
-              <Button variant="ghost" size="sm" loading={remove.isPending && remove.variables?._id === key._id} onClick={() => remove.mutate(key)}>Remove</Button>
+              <Button variant="ghost" size="sm" aria-label={`Remove key ${key.name}`} loading={remove.isPending && remove.variables?._id === key._id} onClick={() => remove.mutate(key)}>Remove</Button>
             </li>
           ))}
         </ul>
@@ -299,7 +305,7 @@ export function IntakeNoteButton({ session, clientName }) {
   const note = useQuery({ queryKey: ['intake', 'session', session._id], queryFn: () => api.get(`/intake/sessions/${session._id}`), enabled: open, staleTime: 0, gcTime: 0 });
   return (
     <>
-      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}><FileText className="h-4 w-4" aria-hidden="true" /> Intake note</Button>
+      <Button variant="ghost" size="sm" aria-label={`Intake note from ${clientName}, ${formatDateTime(session.scheduledAt)}`} onClick={() => setOpen(true)}><FileText className="h-4 w-4" aria-hidden="true" /> Intake note</Button>
       <Modal open={open} onClose={() => setOpen(false)} title={`Intake note from ${clientName}`} footer={<Button onClick={() => setOpen(false)}>Close</Button>}>
         <FormError error={note.error} />
         {note.data && (
