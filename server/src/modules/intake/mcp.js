@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
@@ -49,7 +50,10 @@ function buildServer(McpServer, user, token) {
             await createDraft(user, parsed.data, token.name);
         } catch (error) {
             if (error instanceof ApiError) return { isError: true, content: [{ type: "text", text: error.message }] };
-            throw error;
+            // Never the error's own text, which is for the log only (as in middleware/error.js)
+            const reference = crypto.randomBytes(4).toString("hex");
+            if (!env.isTest) console.error(`Error ${reference}:`, error);
+            return { isError: true, content: [{ type: "text", text: `The draft could not be saved because of a problem on Healing Hive's side. Please try again later. Reference: ${reference}` }] };
         }
         const lines = ["The draft is saved in the person's Healing Hive account. Nobody else can see it: they can check it, change it or delete it under Settings, and share it with one therapist for one booking if they choose."];
         // Crisis language: the same safety reply and contacts as the companion,

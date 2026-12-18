@@ -181,6 +181,21 @@ test("one request carries one message, and drafts sent together still stop at fi
     assert.ok((await notesOf(client)).length <= 5);
 });
 
+test("an unexpected failure never shows its own error text to the assistant", async () => {
+    const { token } = await setting();
+    const IntakeNote = mongoose.model("IntakeNote");
+    const original = IntakeNote.create;
+    IntakeNote.create = async () => { throw new Error("secret internal detail: connection to 10.0.0.5 refused"); };
+    try {
+        const res = await draft(token, { hopes: "x" });
+        assert.equal(res.body.result.isError, true);
+        assert.equal(res.body.result.content[0].text.includes("secret internal detail"), false);
+        assert.match(res.body.result.content[0].text, /Reference: [0-9a-f]{8}/);
+    } finally {
+        IntakeNote.create = original;
+    }
+});
+
 test("the person can change and delete a draft", async () => {
     const { client, token } = await setting();
     await draft(token, { whatBringsYou: "Sleep" });
