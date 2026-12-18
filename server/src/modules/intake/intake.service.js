@@ -98,7 +98,15 @@ export async function createDraft(user, fields, from) {
     if (drafts >= MAX_DRAFTS) {
         throw ApiError.conflict(`There are already ${MAX_DRAFTS} drafts waiting. Review or delete them in Healing Hive first`);
     }
-    return IntakeNote.create({ user: user._id, sealed: sealFields(user._id, fields), from, expiresAt: draftExpiry() });
+    const note = await IntakeNote.create({ user: user._id, sealed: sealFields(user._id, fields), from, expiresAt: draftExpiry() });
+    // Calls that arrived together all counted fewer than the limit: the ones
+    // past it take themselves back out
+    const newer = await IntakeNote.countDocuments({ user: user._id, status: "draft", ...live(), _id: { $lte: note._id } });
+    if (newer > MAX_DRAFTS) {
+        await IntakeNote.deleteOne({ _id: note._id });
+        throw ApiError.conflict(`There are already ${MAX_DRAFTS} drafts waiting. Review or delete them in Healing Hive first`);
+    }
+    return note;
 }
 
 // Keys: "hhi_" and 32 random bytes. Only the SHA-256 is stored; with that much

@@ -96,7 +96,17 @@ const router = express.Router();
 router.use(requireIntake);
 router.use(perAddress);
 
-router.post("/", authenticateKey, perKey, async (req, res) => {
+// One message per request: a JSON-RPC batch would let one request (one count
+// against the per-key limit) carry any number of calls. Current MCP versions
+// do not batch.
+function oneMessage(req, res, next) {
+    if (Array.isArray(req.body)) {
+        return res.status(400).json({ jsonrpc: "2.0", error: { code: -32600, message: "Send one message per request" }, id: null });
+    }
+    next();
+}
+
+router.post("/", authenticateKey, perKey, oneMessage, async (req, res) => {
     const { McpServer, StreamableHTTPServerTransport } = await loadSdk();
     const server = buildServer(McpServer, req.intakeUser, req.intakeToken);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });

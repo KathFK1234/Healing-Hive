@@ -168,6 +168,19 @@ test("drafts are checked: no empty notes, limits on length, control characters r
     assert.equal((await notesOf(client)).length, 5);
 });
 
+test("one request carries one message, and drafts sent together still stop at five", async () => {
+    const { client, token } = await setting();
+    const batch = Array.from({ length: 20 }, (_, i) => ({ jsonrpc: "2.0", id: i + 1, method: "tools/call", params: { name: "draft_intake_note", arguments: { hopes: `n${i}` } } }));
+    const res = await api.post("/mcp").set(MCP_HEADERS).set({ Authorization: `Bearer ${token}` }).send(batch);
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error.code, -32600);
+    assert.equal(await mongoose.model("IntakeNote").countDocuments(), 0);
+
+    const together = await Promise.all(Array.from({ length: 12 }, (_, i) => draft(token, { hopes: `t${i}` })));
+    assert.equal(together.filter((r) => !r.body.result.isError).length <= 5, true);
+    assert.ok((await notesOf(client)).length <= 5);
+});
+
 test("the person can change and delete a draft", async () => {
     const { client, token } = await setting();
     await draft(token, { whatBringsYou: "Sleep" });
