@@ -151,7 +151,7 @@ const SettingsPage = () => {
         ) : (
           <form id="delete-account" className="space-y-4" onSubmit={(event) => { event.preventDefault(); removeAccount.mutate(); }}>
             <p className="text-muted-foreground">
-              This deletes your journal, mood check-ins, companion chats, reminders and ratings straight away, and can't be undone.
+              This deletes your journal, mood check-ins, companion chats, reminders{intakeEnabled ? ', ratings and intake notes' : ' and ratings'} straight away, and can't be undone.
               Upcoming sessions are cancelled and the other person is told. You may want to download your data first.
             </p>
             {!deleteError && <FormError error={removeAccount.error} />}
