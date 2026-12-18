@@ -17,6 +17,27 @@ test("the tests run on the MongoDB version production runs", async () => {
     assert.equal(version, PRODUCTION_MONGODB);
 });
 
+test("every answer carries the security headers", async () => {
+    const res = await api.get("/api/v1/health");
+    assert.equal(res.status, 200);
+    const expected = {
+        "content-security-policy": "default-src 'self';base-uri 'self';font-src 'self' https: data:;form-action 'self';frame-ancestors 'self';img-src 'self' data:;object-src 'none';script-src 'self';script-src-attr 'none';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests",
+        "cross-origin-opener-policy": "same-origin",
+        "cross-origin-resource-policy": "same-origin",
+        "origin-agent-cluster": "?1",
+        "referrer-policy": "no-referrer",
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "x-content-type-options": "nosniff",
+        "x-dns-prefetch-control": "off",
+        "x-download-options": "noopen",
+        "x-frame-options": "SAMEORIGIN",
+        "x-permitted-cross-domain-policies": "none",
+        "x-xss-protection": "0",
+    };
+    for (const [name, value] of Object.entries(expected)) assert.equal(res.headers[name], value, name);
+    assert.equal(res.headers["x-powered-by"], undefined);
+});
+
 const lastMailTo = (email) => outbox.filter((mail) => mail.to === email).at(-1);
 
 // Books the first open slot and takes the session to "completed", by moving its
