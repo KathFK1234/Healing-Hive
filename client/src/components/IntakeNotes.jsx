@@ -34,9 +34,11 @@ export function NoteFields({ fields }) {
   );
 }
 
-function SafetyMessage({ safety }) {
+// `announce` only where it appears because of what the person just did (the
+// Share dialog). On the card it is part of the page and is read in order.
+function SafetyMessage({ safety, announce = false }) {
   return (
-    <section role="alert" className="rounded-2xl bg-danger-soft p-4">
+    <section role={announce ? 'alert' : undefined} aria-label={announce ? undefined : 'Help if you need it now'} className="rounded-2xl bg-danger-soft p-4">
       <p>{safety.reply}</p>
       <ul className="mt-3 space-y-2">
         {CRISIS_CONTACTS.map((contact) => (
@@ -157,7 +159,7 @@ function ShareModal({ note, onClose }) {
       </>
     )}>
       <div className="space-y-4">
-        {safety ? <SafetyMessage safety={safety} /> : (
+        {safety ? <SafetyMessage safety={safety} announce /> : (
           <>
             <p className="text-muted-foreground">Only the therapist for the session you choose can open it, and you will see each time they do. You can take it back at any time.</p>
             {share.error?.code !== 'SAFETY_CHECK' && <FormError error={share.error || bookings.error} />}
