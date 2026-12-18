@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Eye, FileText, KeyRound, Phone, Share2, Trash2, Undo2 } from 'lucide-react';
 import { api, API_ORIGIN } from '@/lib/api';
@@ -252,6 +252,11 @@ export function IntakeNotesCard() {
   const notes = useQuery({ queryKey: ['intake', 'notes'], queryFn: () => api.get('/intake/notes') });
   const [editing, setEditing] = useState(null);
   const [sharing, setSharing] = useState(null);
+  // These two dialogs exist only while open, so the browser can't put focus
+  // back on the button that opened them: do it here
+  const opener = useRef(null);
+  const openWith = (set) => (note) => { opener.current = document.activeElement; set(note); };
+  const closeWith = (set) => () => { set(null); requestAnimationFrame(() => opener.current?.isConnected && opener.current.focus()); };
   const [deleting, setDeleting] = useState(null);
   const remove = useMutation({
     mutationFn: () => api.delete(`/intake/notes/${deleting._id}`),
@@ -267,13 +272,13 @@ export function IntakeNotesCard() {
       <FormError error={notes.error} />
       {notes.data?.length > 0 && (
         <ul className="mt-4 space-y-4">
-          {notes.data.map((note) => <NoteCard key={note._id} note={note} onEdit={setEditing} onShare={setSharing} onDelete={(target) => { remove.reset(); setDeleting(target); }} />)}
+          {notes.data.map((note) => <NoteCard key={note._id} note={note} onEdit={openWith(setEditing)} onShare={openWith(setSharing)} onDelete={(target) => { remove.reset(); setDeleting(target); }} />)}
         </ul>
       )}
       {notes.data?.length === 0 && <p className="mt-4 text-sm"><FileText className="mr-1 inline h-4 w-4" aria-hidden="true" />No notes yet.</p>}
       <Keys />
-      {editing && <EditModal note={editing} onClose={() => setEditing(null)} />}
-      {sharing && <ShareModal note={sharing} onClose={() => setSharing(null)} />}
+      {editing && <EditModal note={editing} onClose={closeWith(setEditing)} />}
+      {sharing && <ShareModal note={sharing} onClose={closeWith(setSharing)} />}
       <ConfirmModal open={!!deleting} onClose={() => setDeleting(null)} title="Delete this note?" confirmLabel="Delete note" loading={remove.isPending} error={remove.error} onConfirm={() => remove.mutate()}>
         <p>It is deleted straight away{deleting?.share ? ', and the therapist can no longer open it' : ''}.</p>
       </ConfirmModal>
