@@ -10,6 +10,7 @@ const { PRIVACY_VERSION } = await import("../src/modules/users/user.model.js");
 const { createApp } = await import("../src/app.js");
 const { FIELDS } = await import("../src/modules/intake/intake.service.js");
 const { INTAKE_FIELDS } = await import("../../client/src/lib/intake.js");
+const { default: IntakeNote } = await import("../src/modules/intake/intakeNote.model.js");
 
 let api;
 before(async () => { api = await start(); });
@@ -51,6 +52,14 @@ test("the web app shows the same note fields, labels and limits as the API", () 
         INTAKE_FIELDS.map(({ key, label, max }) => ({ key, label, max })),
         Object.entries(FIELDS).map(([key, { label, max }]) => ({ key, label, max })),
     );
+});
+
+test("a therapist's shared notes are found through an index, not by reading every note", async () => {
+    await IntakeNote.syncIndexes();
+    const plan = await IntakeNote.find({ status: "shared", "share.professional": new mongoose.Types.ObjectId() }).explain("queryPlanner");
+    const stages = JSON.stringify(plan.queryPlanner.winningPlan);
+    assert.match(stages, /IXSCAN/);
+    assert.match(stages, /share\.professional/);
 });
 
 test("while switched off, nothing about intake notes exists", async () => {

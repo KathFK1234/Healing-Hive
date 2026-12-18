@@ -55,6 +55,8 @@ const intakeNoteSchema = new mongoose.Schema({
 intakeNoteSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 // One note per booking
 intakeNoteSchema.index({ "share.session": 1 }, { unique: true, partialFilterExpression: { status: "shared" } });
+// A therapist's shared notes (Practice page, and when their account is deleted)
+intakeNoteSchema.index({ "share.professional": 1 }, { partialFilterExpression: { status: "shared" } });
 
 const IntakeNote = mongoose.model("IntakeNote", intakeNoteSchema);
 export default IntakeNote;

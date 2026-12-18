@@ -131,7 +131,7 @@ export async function deleteAccount(user) {
         }
         forget(professional._id);
         // Notes clients shared with them go back to being the clients' drafts
-        await IntakeNote.updateMany({ "share.professional": professional._id }, { status: "draft", $unset: { share: 1 }, expiresAt: draftExpiry() });
+        await IntakeNote.updateMany({ status: "shared", "share.professional": professional._id }, { status: "draft", $unset: { share: 1 }, expiresAt: draftExpiry() });
         await Certificate.deleteMany({ professional: professional._id });
         await Review.deleteMany({ professional: professional._id });
         await Professional.updateMany({ institution: professional._id }, { $unset: { institution: 1, institutionStatus: 1 } });
