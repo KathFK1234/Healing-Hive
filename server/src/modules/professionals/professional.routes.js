@@ -1,5 +1,5 @@
 import express from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import professionalController from "./professional.controller.js";
 import { authenticate, authenticateBeforeConsent, requireRole } from "../../middleware/auth.js";

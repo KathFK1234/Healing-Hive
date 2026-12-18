@@ -1,5 +1,5 @@
 import express from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import mongoose from "mongoose";
 import authRoutes from "./modules/auth/auth.routes.js";
 import professionalRoutes from "./modules/professionals/professional.routes.js";
