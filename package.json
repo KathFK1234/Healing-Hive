@@ -24,7 +24,7 @@
   },
   "devDependencies": {
     "concurrently": "^10.1.0",
-    "railway": "^3.22.0"
+    "railway": "^3.23.1"
   },
   "overrides": {
     "minimatch": "^11.0.7"
