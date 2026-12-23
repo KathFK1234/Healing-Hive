@@ -7,6 +7,7 @@ import env from "../../config/env.js";
 import { sendMail } from "../../utils/mailer.js";
 import ApiError from "../../utils/ApiError.js";
 import { afterAnswer } from "../../utils/afterAnswer.js";
+import { hashToken } from "../../utils/hashToken.js";
 
 // Signing up with email confirmation (#122). The answer is the same whether
 // or not the address already has an account, so the form can't be used to
@@ -23,8 +24,6 @@ export const CONFIRM_HOURS = 24;
 const EMAILS_PER_HOUR = 3;
 // Sign-ups waiting for one address
 const PENDING_PER_EMAIL = 3;
-
-export const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
 // In memory, like the rate limits: the API runs as one instance
 const sentTo = new Map();

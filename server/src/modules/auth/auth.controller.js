@@ -7,6 +7,7 @@ import { sendMail } from "../../utils/mailer.js";
 import ApiError from "../../utils/ApiError.js";
 import { signToken } from "../../middleware/auth.js";
 import { afterAnswer } from "../../utils/afterAnswer.js";
+import { hashToken } from "../../utils/hashToken.js";
 import { exportAccount, deleteAccount } from "../account/account.service.js";
 import { startSignup, finishSignup, CHECK_EMAIL } from "./signup.js";
 
@@ -150,7 +151,6 @@ async function changePassword(req, res) {
 }
 
 const RESET_MINUTES = 60;
-const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
 async function sendResetLink(user) {
     const token = crypto.randomBytes(32).toString("base64url");

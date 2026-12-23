@@ -9,8 +9,9 @@ import { authenticate, requireRole } from "../../middleware/auth.js";
 import { validate, validateId, objectId } from "../../middleware/validate.js";
 import {
     requireIntake, noteFieldsSchema, sealFields, tryOpenFields, safetyFor, live, draftExpiry, sessionEnd, shareExpiry,
-    newToken, hashToken, ownerView, nameOf, MAX_TOKENS, TOKEN_DAYS,
+    newToken, ownerView, nameOf, MAX_TOKENS, TOKEN_DAYS,
 } from "./intake.service.js";
+import { hashToken } from "../../utils/hashToken.js";
 
 const router = express.Router();
 

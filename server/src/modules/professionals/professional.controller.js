@@ -5,13 +5,10 @@ import Review from "../reviews/review.model.js";
 import { openSlots } from "./slots.js";
 import { busyTimes } from "../google/google.service.js";
 import Certificate from "./certificate.model.js";
+import { escapeRegex } from "../../utils/escapeRegex.js";
 import { certificateFromRequest, certificateSummary, saveCertificate, sendCertificate } from "./certificate.js";
 
 const PUBLIC_USER_FIELDS = "fullName";
-
-function escapeRegex(text) {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 // Each professional's pending and confirmed sessions that have not ended yet
 async function takenTimes(professionalIds) {

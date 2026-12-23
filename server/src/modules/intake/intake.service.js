@@ -5,6 +5,7 @@ import IntakeToken from "./intakeToken.model.js";
 import env from "../../config/env.js";
 import ApiError from "../../utils/ApiError.js";
 import { seal, unseal } from "../../utils/seal.js";
+import { hashToken } from "../../utils/hashToken.js";
 import { safetyReplyFor, CRISIS_CONTACTS } from "../../utils/crisis.js";
 
 // Intake notes are switched off unless INTAKE_NOTES_ENABLED is "true". While
@@ -120,9 +121,7 @@ export async function createDraft(user, fields, from) {
     return note;
 }
 
-// Keys: "hhi_" and 32 random bytes. Only the SHA-256 is stored; with that much
-// randomness a slow hash would add nothing.
-export const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
+// Keys: "hhi_" and 32 random bytes. Only the SHA-256 is stored (utils/hashToken.js).
 export const newToken = () => `hhi_${crypto.randomBytes(32).toString("base64url")}`;
 
 export async function userForToken(token) {
