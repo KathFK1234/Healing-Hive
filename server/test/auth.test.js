@@ -2,6 +2,7 @@ import { test, before, after, beforeEach } from "node:test";
 import mongoose from "mongoose";
 import assert from "node:assert/strict";
 import { start, stop, reset, signUp } from "./setup.js";
+import { afterAnswerSettled } from "../src/utils/afterAnswer.js";
 import { healthAnswer } from "../src/routes.js";
 import { errorHandler } from "../src/middleware/error.js";
 import { PRIVACY_VERSION } from "../src/modules/users/user.model.js";
@@ -160,6 +161,7 @@ test("changing or resetting the password signs out every other device", async ()
     await new Promise((resolve) => setTimeout(resolve, 1100));
     const { outbox } = await import("../src/utils/mailer.js");
     await api.post("/api/v1/auth/forgot-password").send({ email: person.user.email });
+    await afterAnswerSettled();
     const token = outbox.findLast((mail) => mail.to === person.user.email).text.match(/token=([\w-]+)/)[1];
     const reset = await api.post("/api/v1/auth/reset-password").send({ token, newPassword: "another-new-pass" });
     assert.equal(reset.status, 200);

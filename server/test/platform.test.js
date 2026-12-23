@@ -2,6 +2,7 @@ import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import { start, stop, reset, signUp, makeAdmin, makeProfessional, uploadCertificate, PDF, PRODUCTION_MONGODB } from "./setup.js";
+import { afterAnswerSettled } from "../src/utils/afterAnswer.js";
 
 const { outbox } = await import("../src/utils/mailer.js");
 const { openSlots } = await import("../src/modules/professionals/slots.js");
@@ -54,6 +55,7 @@ async function completedSession(therapist, client) {
 test("changing a password cancels a reset link already sent", async () => {
     const person = await signUp(api);
     await api.post("/api/v1/auth/forgot-password").send({ email: person.user.email });
+    await afterAnswerSettled();
     const token = lastMailTo(person.user.email).text.match(/token=([\w-]+)/)[1];
     const changed = await api.post("/api/v1/auth/change-password").set(person.auth).send({ currentPassword: person.password, newPassword: "brand-new-pass-1" });
     assert.equal(changed.status, 200);
@@ -65,6 +67,7 @@ test("password reset works once, by emailed link, and never reveals who has an a
 
     const known = await api.post("/api/v1/auth/forgot-password").send({ email: person.user.email });
     const unknown = await api.post("/api/v1/auth/forgot-password").send({ email: "nobody@example.com" });
+    await afterAnswerSettled();
     assert.equal(known.status, 200);
     assert.deepEqual(known.body, unknown.body);
     assert.equal(lastMailTo("nobody@example.com"), undefined);
@@ -81,6 +84,31 @@ test("password reset works once, by emailed link, and never reveals who has an a
     assert.equal((await api.post("/api/v1/auth/reset-password").send({ token, newPassword: "another-pass-22" })).status, 400);
     assert.equal((await api.post("/api/v1/auth/login").send({ email: person.user.email, password: person.password })).status, 401);
     assert.equal((await api.post("/api/v1/auth/login").send({ email: person.user.email, password: "brand-new-pass-1" })).status, 200);
+});
+
+test("a reset request's answer doesn't wait for the link to be saved", async () => {
+    // Saving the link is held up until released: the answer must come anyway,
+    // or an email with an account would answer more slowly than one without
+    const person = await signUp(api);
+    const User = mongoose.model("User");
+    const updateOne = User.updateOne;
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    User.updateOne = function (...args) {
+        if (args[1]?.passwordReset) return held.then(() => updateOne.apply(this, args));
+        return updateOne.apply(this, args);
+    };
+    try {
+        const answer = await api.post("/api/v1/auth/forgot-password").send({ email: person.user.email });
+        assert.equal(answer.status, 200);
+        assert.equal(lastMailTo(person.user.email), undefined);
+        release();
+        await afterAnswerSettled();
+    } finally {
+        User.updateOne = updateOne;
+    }
+    assert.match(lastMailTo(person.user.email).subject, /Reset your Healing Hive password/);
+    assert.ok((await User.findById(person.user._id).select("+passwordReset")).passwordReset?.tokenHash);
 });
 
 test("professionals sign up and apply in one step", async () => {

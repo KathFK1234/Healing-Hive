@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import { start, stop, reset, signUp } from "./setup.js";
 import env from "../src/config/env.js";
-import { forgetEmailsSent, signupsSettled } from "../src/modules/auth/signup.js";
+import { forgetEmailsSent } from "../src/modules/auth/signup.js";
+import { afterAnswerSettled } from "../src/utils/afterAnswer.js";
 
 const { outbox } = await import("../src/utils/mailer.js");
 
@@ -18,7 +19,7 @@ const mailsTo = (email) => outbox.filter((mail) => mail.to === email);
 // The link is written and sent just after the answer, so wait for it
 const register = async (path, body) => {
     const answer = await api.post(path).send(body);
-    await signupsSettled();
+    await afterAnswerSettled();
     return answer;
 };
 
@@ -70,7 +71,7 @@ test("a new address's answer doesn't wait for its link to be written", async () 
         assert.equal(answer.status, 202);
         assert.equal(await Pending.countDocuments(), 0);
         release();
-        await signupsSettled();
+        await afterAnswerSettled();
     } finally {
         Pending.create = create;
     }

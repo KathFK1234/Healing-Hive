@@ -6,6 +6,7 @@ import PendingSignup from "./pendingSignup.model.js";
 import env from "../../config/env.js";
 import { sendMail } from "../../utils/mailer.js";
 import ApiError from "../../utils/ApiError.js";
+import { afterAnswer } from "../../utils/afterAnswer.js";
 
 // Signing up with email confirmation (#122). The answer is the same whether
 // or not the address already has an account, so the form can't be used to
@@ -64,15 +65,8 @@ export async function startSignup({ email, password, ...details }) {
     if (!mayEmail(email)) return;
     // After the answer, like the email above: waiting for these writes would
     // make a new address's answer a few milliseconds slower than a taken one's
-    const work = sendLink(email, passwordHash, details)
-        .catch((err) => console.error(`Sign-up link not sent: ${err.message}`))
-        .finally(() => inFlight.delete(work));
-    inFlight.add(work);
+    afterAnswer("Sign-up link not sent", () => sendLink(email, passwordHash, details));
 }
-
-// Sign-ups still being written after their answer (for the tests and a clean stop)
-const inFlight = new Set();
-export const signupsSettled = () => Promise.all([...inFlight]);
 
 async function sendLink(email, passwordHash, details) {
     const token = crypto.randomBytes(32).toString("base64url");

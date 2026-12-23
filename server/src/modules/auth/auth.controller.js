@@ -6,6 +6,7 @@ import env from "../../config/env.js";
 import { sendMail } from "../../utils/mailer.js";
 import ApiError from "../../utils/ApiError.js";
 import { signToken } from "../../middleware/auth.js";
+import { afterAnswer } from "../../utils/afterAnswer.js";
 import { exportAccount, deleteAccount } from "../account/account.service.js";
 import { startSignup, finishSignup, CHECK_EMAIL } from "./signup.js";
 
@@ -151,21 +152,25 @@ async function changePassword(req, res) {
 const RESET_MINUTES = 60;
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
-// Always answers the same way, so this cannot be used to find out who has an account.
+async function sendResetLink(user) {
+    const token = crypto.randomBytes(32).toString("base64url");
+    await User.updateOne(
+        { _id: user._id },
+        { passwordReset: { tokenHash: hashToken(token), expiresAt: new Date(Date.now() + RESET_MINUTES * 60 * 1000) } },
+    );
+    await sendMail({
+        to: user.email,
+        subject: "Reset your Healing Hive password",
+        text: `Hello ${user.fullName},\n\nSomeone asked to reset the password for this Healing Hive account. If that was you, choose a new password here:\n\n${env.clientUrl}/reset-password?token=${token}\n\nThe link works once and expires in ${RESET_MINUTES} minutes. If you did not ask for this, you can ignore this email and your password stays the same.`,
+    });
+}
+
+// Always answers the same way, and as fast, so this cannot be used to find out
+// who has an account: the link is saved and sent after the answer, since
+// waiting for that would make an email with an account answer more slowly.
 async function forgotPassword(req, res) {
     const user = await User.findOne({ email: req.body.email });
-    if (user) {
-        const token = crypto.randomBytes(32).toString("base64url");
-        user.passwordReset = { tokenHash: hashToken(token), expiresAt: new Date(Date.now() + RESET_MINUTES * 60 * 1000) };
-        await user.save();
-        // Not waited for: an answer that takes as long as sending an email
-        // would tell apart the emails that have an account. It never throws.
-        sendMail({
-            to: user.email,
-            subject: "Reset your Healing Hive password",
-            text: `Hello ${user.fullName},\n\nSomeone asked to reset the password for this Healing Hive account. If that was you, choose a new password here:\n\n${env.clientUrl}/reset-password?token=${token}\n\nThe link works once and expires in ${RESET_MINUTES} minutes. If you did not ask for this, you can ignore this email and your password stays the same.`,
-        });
-    }
+    if (user) afterAnswer("Reset link not sent", () => sendResetLink(user));
     res.json({ message: "If an account uses that email, we have sent it a link to reset the password" });
 }
 
