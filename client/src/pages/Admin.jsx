@@ -50,13 +50,14 @@ function Applications() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [status, setStatus] = useState('pending');
+  const [page, setPage] = useState(1);
   const [rejecting, setRejecting] = useState(null);
   const [note, setNote] = useState('');
 
   // Opened from the Approved tab: taking someone out of the directory
   const removing = rejecting?.status === 'approved';
 
-  const query = useQuery({ queryKey: ['admin', 'applications', status], queryFn: () => api.get('/admin/applications', { status }) });
+  const query = useQuery({ queryKey: ['admin', 'applications', status, page], queryFn: () => api.get('/admin/applications', { status, page }) });
 
   const review = useMutation({
     mutationFn: ({ application, decision, reviewNote }) =>
@@ -81,86 +82,89 @@ function Applications() {
     <>
       <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Application status">
         {['pending', 'approved', 'rejected'].map((value) => (
-          <Chip key={value} selected={status === value} onClick={() => setStatus(value)} className="capitalize">{value}</Chip>
+          <Chip key={value} selected={status === value} onClick={() => { setStatus(value); setPage(1); }} className="capitalize">{value}</Chip>
         ))}
       </div>
 
       <QueryState query={query}>
-        {(applications) => applications.length === 0 ? (
+        {({ items: applications, page: served, pages }) => applications.length === 0 ? (
           <EmptyState icon={ClipboardCheck} title={status === 'pending' ? 'No applications waiting' : `No ${status} applications`} />
         ) : (
-          <ul className="space-y-5">
-            {applications.map((application) => {
-              // A therapist or peer counsellor is approved only with a certificate to check
-              const needsCertificate = application.type !== 'institution' && !application.certificate;
-              return (
-              <li key={application._id}>
-                <Card>
-                  <div className="flex flex-wrap items-start gap-3">
-                    <Avatar name={application.user?.fullName} />
-                    {/* Wide enough that the buttons wrap below on a phone instead of squeezing this */}
-                    <div className="min-w-48 flex-1">
-                      <h2 className="text-lg">{application.organisationName || application.user?.fullName}</h2>
-                      {application.organisationName && <p className="text-sm">Contact: {application.user?.fullName}</p>}
-                      <p className="wrap-break-word text-sm text-muted-foreground">{application.user?.email}{application.user?.phone ? ` · ${application.user.phone}` : ''}</p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        <Badge tone="primary">{PROFESSIONAL_TYPES[application.type]}</Badge>
-                        {application.title && <Badge>{application.title}</Badge>}
+          <>
+            <ul className="space-y-5">
+              {applications.map((application) => {
+                // A therapist or peer counsellor is approved only with a certificate to check
+                const needsCertificate = application.type !== 'institution' && !application.certificate;
+                return (
+                <li key={application._id}>
+                  <Card>
+                    <div className="flex flex-wrap items-start gap-3">
+                      <Avatar name={application.user?.fullName} />
+                      {/* Wide enough that the buttons wrap below on a phone instead of squeezing this */}
+                      <div className="min-w-48 flex-1">
+                        <h2 className="text-lg">{application.organisationName || application.user?.fullName}</h2>
+                        {application.organisationName && <p className="text-sm">Contact: {application.user?.fullName}</p>}
+                        <p className="wrap-break-word text-sm text-muted-foreground">{application.user?.email}{application.user?.phone ? ` · ${application.user.phone}` : ''}</p>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          <Badge tone="primary">{PROFESSIONAL_TYPES[application.type]}</Badge>
+                          {application.title && <Badge>{application.title}</Badge>}
+                        </div>
                       </div>
+                      {status !== 'approved' && (
+                        <div className="flex gap-2">
+                          {status === 'pending' && <Button variant="outline" size="sm" onClick={() => { review.reset(); setNote(''); setRejecting(application); }}>Send back</Button>}
+                          <Button
+                            size="sm"
+                            disabled={needsCertificate}
+                            aria-describedby={needsCertificate ? `certificate-${application._id}` : undefined}
+                            loading={review.isPending && review.variables?.application._id === application._id}
+                            onClick={() => review.mutate({ application, decision: 'approved' })}
+                          >
+                            Approve
+                          </Button>
+                        </div>
+                      )}
+                      {status === 'approved' && <Button variant="outline" size="sm" onClick={() => { review.reset(); setNote(''); setRejecting(application); }}>Remove from directory</Button>}
                     </div>
-                    {status !== 'approved' && (
-                      <div className="flex gap-2">
-                        {status === 'pending' && <Button variant="outline" size="sm" onClick={() => { review.reset(); setNote(''); setRejecting(application); }}>Send back</Button>}
-                        <Button
-                          size="sm"
-                          disabled={needsCertificate}
-                          aria-describedby={needsCertificate ? `certificate-${application._id}` : undefined}
-                          loading={review.isPending && review.variables?.application._id === application._id}
-                          onClick={() => review.mutate({ application, decision: 'approved' })}
-                        >
-                          Approve
-                        </Button>
-                      </div>
-                    )}
-                    {status === 'approved' && <Button variant="outline" size="sm" onClick={() => { review.reset(); setNote(''); setRejecting(application); }}>Remove from directory</Button>}
-                  </div>
 
-                  <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-                    <Detail label="Location">{application.location || 'Not given'}</Detail>
-                    {application.type !== 'institution' && (
-                      <>
-                        <Detail label="Certificate" wide>
-                          {application.certificate ? (
-                            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                              <span className="wrap-break-word">{application.certificate.filename} · {formatSize(application.certificate.size)} · {formatDate(application.certificate.uploadedAt)}</span>
-                              <Button variant="outline" size="sm" loading={download.isPending && download.variables?._id === application._id} onClick={() => download.mutate(application)}>
-                                <Download className="h-4 w-4" aria-hidden="true" /> Download
-                              </Button>
-                            </span>
-                          ) : (
-                            <span id={`certificate-${application._id}`}>Not uploaded yet, so this can't be approved. They upload it from their practice page.</span>
-                          )}
-                        </Detail>
-                        <Detail label="Licence number">{application.licenseNumber || 'Not given'}</Detail>
-                        <Detail label="Experience">{application.yearsExperience != null ? `${application.yearsExperience} years` : 'Not given'}</Detail>
-                        <Detail label="Rate">{formatMoney(application.rate?.amount)} for {application.sessionMinutes} min</Detail>
-                        <Detail label="Helps with">{application.specialties.join(', ') || 'Not given'}</Detail>
-                        <Detail label="Languages">{application.languages.join(', ') || 'Not given'}</Detail>
-                        <Detail label="Hours" wide>
-                          {application.availability.length
-                            ? application.availability.map((window) => `${DAY_SHORT[window.day]} ${formatClock(window.start)} to ${formatClock(window.end)}`).join(' · ')
-                            : 'None set'}
-                        </Detail>
-                      </>
-                    )}
-                    {application.bio && <Detail label="Bio" wide>{application.bio}</Detail>}
-                    {application.reviewNote && <Detail label="Note sent to applicant" wide>{application.reviewNote}</Detail>}
-                  </dl>
-                </Card>
-              </li>
-              );
-            })}
-          </ul>
+                    <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                      <Detail label="Location">{application.location || 'Not given'}</Detail>
+                      {application.type !== 'institution' && (
+                        <>
+                          <Detail label="Certificate" wide>
+                            {application.certificate ? (
+                              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <span className="wrap-break-word">{application.certificate.filename} · {formatSize(application.certificate.size)} · {formatDate(application.certificate.uploadedAt)}</span>
+                                <Button variant="outline" size="sm" loading={download.isPending && download.variables?._id === application._id} onClick={() => download.mutate(application)}>
+                                  <Download className="h-4 w-4" aria-hidden="true" /> Download
+                                </Button>
+                              </span>
+                            ) : (
+                              <span id={`certificate-${application._id}`}>Not uploaded yet, so this can't be approved. They upload it from their practice page.</span>
+                            )}
+                          </Detail>
+                          <Detail label="Licence number">{application.licenseNumber || 'Not given'}</Detail>
+                          <Detail label="Experience">{application.yearsExperience != null ? `${application.yearsExperience} years` : 'Not given'}</Detail>
+                          <Detail label="Rate">{formatMoney(application.rate?.amount)} for {application.sessionMinutes} min</Detail>
+                          <Detail label="Helps with">{application.specialties.join(', ') || 'Not given'}</Detail>
+                          <Detail label="Languages">{application.languages.join(', ') || 'Not given'}</Detail>
+                          <Detail label="Hours" wide>
+                            {application.availability.length
+                              ? application.availability.map((window) => `${DAY_SHORT[window.day]} ${formatClock(window.start)} to ${formatClock(window.end)}`).join(' · ')
+                              : 'None set'}
+                          </Detail>
+                        </>
+                      )}
+                      {application.bio && <Detail label="Bio" wide>{application.bio}</Detail>}
+                      {application.reviewNote && <Detail label="Note sent to applicant" wide>{application.reviewNote}</Detail>}
+                    </dl>
+                  </Card>
+                </li>
+                );
+              })}
+            </ul>
+            <Pager page={served} pages={pages} onChange={setPage} />
+          </>
         )}
       </QueryState>
 

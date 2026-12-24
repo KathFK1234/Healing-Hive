@@ -24,6 +24,7 @@ const reviewSchema = z.object({
 
 const listSchema = z.object({
     status: z.enum(APPLICATION_STATUSES).default("pending"),
+    page: z.coerce.number().int().min(1).default(1),
 });
 
 router.use(authenticate, requireRole("admin"));
@@ -45,15 +46,23 @@ router.get("/stats", async (req, res) => {
     res.json({ users, newUsers, professionals, pendingApplications, upcomingSessions, completedSessions, publishedNuggets, nuggetsInReview });
 });
 
+const APPLICATIONS_PER_PAGE = 20;
+
+// Latest change first, a page at a time
 router.get("/applications", validate({ query: listSchema }), async (req, res) => {
-    const applications = await Professional.find({ status: req.filters.status })
+    const filter = { status: req.filters.status };
+    const total = await Professional.countDocuments(filter);
+    const { page, pages, skip } = paging(total, req.filters.page, APPLICATIONS_PER_PAGE);
+    const applications = await Professional.find(filter)
         .select("+licenseNumber")
-        .sort({ updatedAt: -1 })
-        .limit(100)
+        .sort({ updatedAt: -1, _id: -1 })
+        .skip(skip)
+        .limit(APPLICATIONS_PER_PAGE)
         .populate("user", "fullName email phone");
     const certificates = await Certificate.find({ professional: { $in: applications.map((application) => application._id) } });
     const byProfessional = new Map(certificates.map((certificate) => [certificate.professional.toString(), certificateSummary(certificate)]));
-    res.json(applications.map((application) => ({ ...application.toJSON(), certificate: byProfessional.get(application._id.toString()) || null })));
+    const items = applications.map((application) => ({ ...application.toJSON(), certificate: byProfessional.get(application._id.toString()) || null }));
+    res.json({ items, total, page, pages });
 });
 
 router.get("/applications/:id/certificate", validateId, async (req, res) => {

@@ -184,7 +184,7 @@ test("a certificate is private to its professional and admins, and only real PDF
     assert.equal((await api.get(`/api/v1/admin/applications/${application._id}/certificate`)).status, 401);
 
     // the admin's list says there is one, without sending the file
-    const listed = (await api.get("/api/v1/admin/applications").set(admin.auth)).body.find((item) => item._id === application._id);
+    const listed = (await api.get("/api/v1/admin/applications").set(admin.auth)).body.items.find((item) => item._id === application._id);
     assert.equal(listed.certificate.filename, "certificate.pdf");
     assert.equal(listed.certificate.data, undefined);
 
@@ -564,6 +564,18 @@ test("a list page past the end serves the last page there is", async () => {
     const people = await api.get("/api/v1/professionals?limit=1&page=99");
     assert.equal(people.body.page, people.body.pages);
     assert.equal(people.body.items.length, 1);
+});
+
+test("admins can reach every application, a page at a time", async () => {
+    const admin = await makeAdmin(api);
+    const Professional = mongoose.model("Professional");
+    await Professional.insertMany(Array.from({ length: 25 }, () => ({ user: new mongoose.Types.ObjectId(), type: "peer", status: "approved" })));
+    const page = async (number) => (await api.get(`/api/v1/admin/applications?status=approved&page=${number}`).set(admin.auth)).body;
+    const [first, second] = [await page(1), await page(2)];
+    assert.deepEqual([first.items.length, second.items.length, first.total, first.pages], [20, 5, 25, 2]);
+    assert.equal(new Set([...first.items, ...second.items].map((item) => item._id)).size, 25, "nobody skipped or shown twice");
+    assert.equal((await page(7)).page, 2);
+    assert.deepEqual((await page(1)).items, first.items);
 });
 
 test("the Google callback says when Google Calendar is not set up on this server", async () => {
