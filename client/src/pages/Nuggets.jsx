@@ -76,7 +76,7 @@ const Nuggets = () => {
                 )}
               </div>
               <h2 className="mt-3 text-lg wrap-anywhere">{nugget.title}</h2>
-              <p className="mt-2 flex-1 leading-relaxed text-foreground/85">{nugget.content}</p>
+              <p className="mt-2 flex-1 whitespace-pre-line leading-relaxed text-foreground/85 wrap-anywhere">{nugget.content}</p>
               <p className="mt-4 flex items-center gap-3 text-sm text-muted-foreground">
                 <span>{nugget.topic}</span>
                 <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" aria-hidden="true" /> {nugget.readMinutes} min read</span>

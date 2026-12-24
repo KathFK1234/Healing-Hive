@@ -154,7 +154,7 @@ const Home = () => {
           </div>
           <Card className="border-transparent bg-muted">
             <p className="text-xl font-bold">{nugget.data.title}</p>
-            <p className="mt-3 text-foreground/80">{nugget.data.content}</p>
+            <p className="mt-3 whitespace-pre-line text-foreground/80 wrap-anywhere">{nugget.data.content}</p>
           </Card>
         </section>
       )}

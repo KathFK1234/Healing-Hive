@@ -80,7 +80,7 @@ const LandingPage = () => {
             <Lightbulb className="h-5 w-5" aria-hidden="true" /> Today's nugget
           </figcaption>
           <h2 className="text-2xl sm:text-3xl">{nugget.data?.title || "You're allowed to rest"}</h2>
-          <p className="mt-5 text-lg text-foreground/80">
+          <p className="mt-5 whitespace-pre-line text-lg text-foreground/80 wrap-anywhere">
             {nugget.data?.content || 'Rest is not something you earn by being productive. Taking a break today is part of looking after yourself.'}
           </p>
           <Link to="/nuggets" className="mt-6 inline-flex items-center gap-1 font-semibold text-primary hover:underline">

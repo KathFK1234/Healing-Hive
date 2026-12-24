@@ -54,7 +54,7 @@ function About({ professional }) {
         </div>
       </div>
 
-      {bio && <p className="mt-6 whitespace-pre-line">{bio}</p>}
+      {bio && <p className="mt-6 whitespace-pre-line wrap-anywhere">{bio}</p>}
 
       {specialties.length > 0 && (
         <>
@@ -222,7 +222,7 @@ function Reviews({ professional }) {
               <Stars value={review.rating} />
               <span className="text-sm text-muted-foreground">{formatDate(review.createdAt)}</span>
             </div>
-            {review.comment && <p className="mt-2">{review.comment}</p>}
+            {review.comment && <p className="mt-2 whitespace-pre-line wrap-anywhere">{review.comment}</p>}
           </li>
         ))}
       </ul>
