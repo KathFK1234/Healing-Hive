@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import User from "../users/user.model.js";
+import ApiError from "../../utils/ApiError.js";
 import AiMessage from "./aiMessage.model.js";
 import { hasConsented, consentRequired } from "../../middleware/auth.js";
 import { generateReply, isAiConfigured } from "./ai.service.js";
@@ -50,6 +52,15 @@ async function sendAiMessage(req, res) {
         { user, role: "user", message, createdAt: new Date(now) },
         { user, role: "assistant", message: replyText, crisis, createdAt: new Date(now + 1) },
     ], { ordered: true });
+
+    // A reply can take a minute, and the account may have been deleted in it:
+    // then nothing of the conversation may stay behind. Checked after saving;
+    // deleteAccount clears once more after the account is gone, so whichever
+    // comes last removes it.
+    if (!(await User.exists({ _id: user }))) {
+        await AiMessage.deleteMany({ user });
+        throw ApiError.unauthorized("This account has been deleted, so nothing was saved");
+    }
 
     res.status(201).json({
         userMessage,

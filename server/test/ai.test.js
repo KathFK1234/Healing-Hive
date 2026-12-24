@@ -12,13 +12,16 @@ let provider;
 let answer = null;
 // The last request the provider got: { headers, body }
 let received = null;
+// Something to do while the provider is still working on its answer
+let meanwhile = null;
 before(async () => {
     api = await start();
     // A provider that turns every request away
     provider = http.createServer((req, res) => {
         let raw = "";
         req.on("data", (chunk) => { raw += chunk; });
-        req.on("end", () => {
+        req.on("end", async () => {
+            await meanwhile?.();
             received = { headers: req.headers, body: JSON.parse(raw || "{}") };
             if (answer) return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(answer));
             res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "no" } }));
@@ -36,6 +39,7 @@ after(async () => {
 beforeEach(async () => {
     answer = null;
     received = null;
+    meanwhile = null;
     await reset();
 });
 
@@ -112,4 +116,15 @@ test("any other message reports that the companion could not answer, and saves n
     const answer = await api.post("/api/v1/ai/messages").set(person.auth).send({ message: "I had a long day" });
     assert.equal(answer.status, 502);
     assert.equal((await api.get("/api/v1/ai/messages").set(person.auth)).body.messages.length, 0);
+});
+
+test("nothing is kept when the account is deleted while the companion is answering", async () => {
+    answer = { id: "msg_1", type: "message", role: "assistant", model: "m", content: [{ type: "text", text: "I'm here." }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } };
+    const person = await signUp(api);
+    let deleted;
+    meanwhile = async () => { deleted = await api.post("/api/v1/auth/me/delete").set(person.auth).send({ password: person.password }); };
+    const reply = await api.post("/api/v1/ai/messages").set(person.auth).send({ message: "I had a long day" });
+    assert.equal(deleted.status, 200);
+    assert.equal(reply.status, 401);
+    assert.equal(await mongoose.model("AiMessage").countDocuments(), 0);
 });

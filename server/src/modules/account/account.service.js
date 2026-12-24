@@ -209,6 +209,8 @@ export async function deleteAccount(user) {
     await Event.updateMany({ host: id }, { $unset: { host: 1 } });
 
     await User.deleteOne({ _id: id });
+    // A companion reply that was still on its way (see ai.controller.js)
+    await AiMessage.deleteMany({ user: id });
     sendMail({
         to: user.email,
         subject: "Your Healing Hive account was deleted",
