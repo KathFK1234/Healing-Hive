@@ -301,10 +301,9 @@ function AssignedSessions() {
 
               {(past.length > 0 || completed.isError) && (
                 <Section title="Completed">
-                  {/* Older sessions that fail to load say so here; the rest of the page stays */}
-                  {completed.isError && !completed.isFetchNextPageError ? <FormError error={completed.error} /> : (
-                    <ul className="space-y-5">{past.map((session) => renderSession(session, notesButton(session)))}</ul>
-                  )}
+                  {/* Sessions that fail to load say so here; whatever has loaded stays */}
+                  {completed.isError && !completed.isFetchNextPageError && <FormError error={completed.error} />}
+                  {past.length > 0 && <ul className="space-y-5">{past.map((session) => renderSession(session, notesButton(session)))}</ul>}
                   {completed.hasNextPage && (
                     <div className="mt-6 space-y-4 text-center">
                       {completed.isFetchNextPageError && <FormError error={completed.error} />}
