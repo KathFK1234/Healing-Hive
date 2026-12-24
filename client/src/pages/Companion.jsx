@@ -46,8 +46,9 @@ const Companion = () => {
     mutationFn: (message) => api.post('/ai/messages', { message }, { waitMs: REPLY_WAIT_MS }),
     onSuccess: ({ userMessage, reply }) => {
       queryClient.setQueryData(['ai', 'messages'], (current) => ({ ...current, messages: [...current.messages, userMessage, reply] }));
-      setInput('');
     },
+    // Back in the box to try again, ahead of anything typed since
+    onError: (_, message) => setInput((typed) => typed.trim() ? `${message}\n${typed}` : message),
   });
 
   const clear = useMutation({
@@ -67,7 +68,11 @@ const Companion = () => {
 
   const submit = (text) => {
     const message = text.trim();
-    if (message && !send.isPending) send.mutate(message);
+    if (!message || send.isPending) return;
+    send.mutate(message);
+    // Emptied now, not when the reply comes: what is typed meanwhile stays.
+    // A starter leaves what is already in the box alone.
+    if (text === input) setInput('');
   };
 
   // A crisis message is still sent even when the companion is off, because the
