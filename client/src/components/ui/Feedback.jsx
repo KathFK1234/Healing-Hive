@@ -70,9 +70,24 @@ export function ErrorState({ error, onRetry }) {
   );
 }
 
-// Wraps the three states every data-loading block has.
+// Wraps the three states every data-loading block has. Once something has
+// loaded it stays: if fetching it again fails, a note says so above it, and a
+// half-filled form inside keeps what was typed. Unless the answer is that it
+// is gone, or no longer theirs to see.
+const isGone = (error) => error?.status === 403 || error?.status === 404;
+
 export function QueryState({ query, loadingLabel, children }) {
   if (query.isPending) return <Spinner label={loadingLabel} />;
-  if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
-  return children(query.data);
+  if (query.isError && (query.data === undefined || isGone(query.error))) return <ErrorState error={query.error} onRetry={query.refetch} />;
+  return (
+    <>
+      {query.isError && (
+        <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-danger-soft px-5 py-4 text-sm">
+          <p className="min-w-0 flex-1 font-semibold text-danger">This may be out of date: it couldn't be refreshed just now.</p>
+          <Button variant="outline" size="sm" loading={query.isFetching} onClick={() => query.refetch()}>Try again</Button>
+        </div>
+      )}
+      {children(query.data)}
+    </>
+  );
 }

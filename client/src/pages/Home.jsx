@@ -99,7 +99,7 @@ const Home = () => {
         <Card>
           {sessions.isPending ? (
             <Spinner label="Checking your sessions" className="py-2" />
-          ) : sessions.isError ? (
+          ) : sessions.isError && !sessions.data ? (
             <div role="alert" className="flex flex-wrap items-center justify-between gap-5">
               <p className="text-danger">{sessions.error.message}</p>
               <Button variant="outline" size="sm" onClick={() => sessions.refetch()}>Try again</Button>
