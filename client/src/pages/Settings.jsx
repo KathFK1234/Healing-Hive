@@ -4,6 +4,7 @@ import { Download, Trash2 } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, saveFile } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
+import { homePath, isApplicant } from '@/lib/roles';
 import { LANGUAGES, PROFESSIONAL_TYPES } from '@/lib/options';
 import { Button, Card, Field, FormError, Input, Modal, PageHeader, Select, useToast } from '@/components/ui';
 import { PasswordInput } from '@/components/PasswordInput';
@@ -16,6 +17,7 @@ const SettingsPage = () => {
   const toast = useToast();
   const queryClient = useQueryClient();
   const intakeEnabled = useIntakeEnabled();
+  const applied = isApplicant(user);
 
   const [profile, setProfile] = useState({ fullName: user.fullName, phone: user.phone || '', preferredLanguage: user.preferredLanguage || 'English' });
   const saveProfile = useMutation({
@@ -102,10 +104,10 @@ const SettingsPage = () => {
       {user.role === 'user' ? (
         <Card className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg">Are you a mental health professional?</h2>
-            <p className="text-sm text-muted-foreground">Apply to be listed as a therapist or peer counsellor.</p>
+            <h2 className="text-lg">{applied ? 'Your application' : 'Are you a mental health professional?'}</h2>
+            <p className="text-sm text-muted-foreground">{applied ? 'See where it stands, or change something in it.' : 'Apply to be listed as a therapist or peer counsellor.'}</p>
           </div>
-          <Button to="/apply" variant="outline">Apply</Button>
+          <Button to={applied ? homePath(user) : '/apply'} variant="outline">{applied ? 'See my application' : 'Apply'}</Button>
         </Card>
       ) : (
         <p className="text-sm text-muted-foreground">Account type: {PROFESSIONAL_TYPES[user.role] || 'Administrator'}</p>
