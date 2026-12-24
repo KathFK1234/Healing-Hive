@@ -44,7 +44,8 @@ export function decrypt(stored) {
 
 // ---- connecting an account --------------------------------------------------
 
-// `state` proves the callback belongs to the person who started the flow.
+// `state` says which account started the flow; only that account, signed in,
+// can finish it (google.routes.js).
 export function connectUrl(userId) {
     // Marked as a Google state, which the sign-in check refuses, so it cannot
     // be used as a session even though it travels in the address bar.

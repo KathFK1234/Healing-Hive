@@ -1,8 +1,10 @@
 import express from "express";
+import { z } from "zod";
 import env from "../../config/env.js";
 import ApiError from "../../utils/ApiError.js";
 import Professional from "../professionals/professional.model.js";
 import { authenticate, requireRole } from "../../middleware/auth.js";
+import { validate } from "../../middleware/validate.js";
 import { connectUrl, readState, exchangeCode, encrypt, decrypt, revoke, forget } from "./google.service.js";
 
 const router = express.Router();
@@ -24,42 +26,50 @@ router.get("/connect", authenticate, requireRole("therapist", "peer"), async (re
     res.json({ url: connectUrl(req.user._id) });
 });
 
-// Step 2: Google sends the professional's browser back here. This is a page
-// navigation, not an API call, so it always ends in a redirect to the web app.
-router.get("/callback", async (req, res) => {
-    // Each result has its own message on My practice, so the professional
-    // learns what went wrong and what to do about it.
-    const back = (result) => res.redirect(`${env.clientUrl}/practice?calendar=${result}`);
+// Step 2: Google sends the browser back here. Nothing is connected yet: this
+// is a page navigation, which can't show who is signed in, and a connect link
+// can be opened by someone other than the professional it was made for. The
+// code goes on to the web app, after a # so it stays out of servers' logs.
+router.get("/callback", (req, res) => {
+    const back = (result, fragment = "") => res.redirect(`${env.clientUrl}/practice?calendar=${result}${fragment}`);
     if (!env.googleEnabled) return back("unavailable");
     if (req.query.error || !req.query.code || !req.query.state) return back("cancelled");
+    back("finish", `#${new URLSearchParams({ code: String(req.query.code), state: String(req.query.state) })}`);
+});
 
-    let userId;
+const finishSchema = z.object({
+    code: z.string().min(1).max(2000),
+    state: z.string().min(1).max(2000),
+});
+
+// Step 3: the web app finishes, signed in. Only the account that started can,
+// so nobody can attach another person's calendar to their own profile by
+// sending them a connect link.
+router.post("/connect", authenticate, requireRole("therapist", "peer"), validate({ body: finishSchema }), async (req, res) => {
+    if (!env.googleEnabled) throw new ApiError(503, "GOOGLE_NOT_CONFIGURED", "Google Calendar is not set up on this server yet");
+    let startedBy;
     try {
-        userId = readState(String(req.query.state));
+        startedBy = readState(req.body.state);
     } catch {
-        return back("expired");
+        throw ApiError.badRequest("The Google sign-in took more than 10 minutes. Please connect again");
     }
-
+    if (startedBy !== req.user._id.toString()) {
+        throw ApiError.badRequest("This Google sign-in was started from another Healing Hive account, so nothing was connected. If you want to connect your calendar, start from this page");
+    }
+    const professional = await Professional.findOne({ user: req.user._id, status: "approved" });
+    if (!professional) throw ApiError.badRequest("Only an approved professional can connect a calendar");
+    let tokens;
     try {
-        const professional = await Professional.findOne({ user: userId, status: "approved" });
-        if (!professional) return back("not-approved");
-
-        let tokens;
-        try {
-            tokens = await exchangeCode(String(req.query.code));
-        } catch (err) {
-            console.error("Google connect failed:", err.message);
-            return back("refused");
-        }
-        professional.google = { refreshToken: encrypt(tokens.refreshToken), email: tokens.email };
-        professional.calendarConnected = true;
-        await professional.save();
-        forget(professional._id);
-        back("connected");
+        tokens = await exchangeCode(req.body.code);
     } catch (err) {
         console.error("Google connect failed:", err.message);
-        back("failed");
+        throw ApiError.badRequest("Google did not accept the connection. Please connect again, and allow calendar access when Google asks");
     }
+    professional.google = { refreshToken: encrypt(tokens.refreshToken), email: tokens.email };
+    professional.calendarConnected = true;
+    await professional.save();
+    forget(professional._id);
+    res.json({ connected: true });
 });
 
 router.delete("/connect", authenticate, requireRole("therapist", "peer"), async (req, res) => {

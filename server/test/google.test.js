@@ -16,20 +16,55 @@ beforeEach(reset);
 const stateFor = (userId) => new URL(connectUrl(userId)).searchParams.get("state");
 const result = (res) => new URL(res.headers.location).searchParams.get("calendar");
 
-test("the Google callback says why a calendar was not connected", async () => {
+test("the Google callback connects nothing itself: it passes the code on to the web app", async () => {
     assert.equal(result(await api.get("/api/v1/google/callback?error=access_denied")), "cancelled");
-    assert.equal(result(await api.get("/api/v1/google/callback?code=abc&state=not-a-token")), "expired");
-
-    const applicant = await signUp(api);
-    assert.equal(result(await api.get(`/api/v1/google/callback?code=abc&state=${stateFor(applicant.user._id)}`)), "not-approved");
 
     const professional = await makeProfessional(api, await makeAdmin(api));
+    const state = stateFor(professional.user._id);
+    const res = await api.get(`/api/v1/google/callback?code=${encodeURIComponent("4/a+b&c")}&state=${state}`);
+    assert.equal(res.status, 302);
+    const back = new URL(res.headers.location);
+    assert.equal(back.pathname.endsWith("/practice"), true);
+    assert.equal(back.search, "?calendar=finish", "the code is only in the part no server is sent");
+    assert.deepEqual(Object.fromEntries(new URLSearchParams(back.hash.slice(1))), { code: "4/a+b&c", state });
+    assert.equal((await mongoose.model("Professional").findById(professional.profileId)).calendarConnected, false);
+});
+
+test("only the signed-in professional who started can finish connecting a calendar", async () => {
+    const admin = await makeAdmin(api);
+    const professional = await makeProfessional(api, admin);
+    const other = await makeProfessional(api, admin);
+    const client = await signUp(api);
+    const finish = (person, body) => {
+        const req = api.post("/api/v1/google/connect").send(body);
+        return person ? req.set("Authorization", `Bearer ${person.token}`) : req;
+    };
+    const state = stateFor(professional.user._id);
+    const connected = async (person) => (await mongoose.model("Professional").findById(person.profileId)).calendarConnected;
+
+    let googleAnswer = [{ error: "invalid_grant" }, 400];
+    let googleCalls = 0;
     const realFetch = globalThis.fetch;
-    globalThis.fetch = async () => new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
+    globalThis.fetch = async () => { googleCalls++; return new Response(JSON.stringify(googleAnswer[0]), { status: googleAnswer[1] }); };
     try {
-        const res = await api.get(`/api/v1/google/callback?code=abc&state=${stateFor(professional.user._id)}`);
-        assert.equal(res.status, 302);
-        assert.equal(result(res), "refused");
+        assert.equal((await finish(null, { code: "abc", state })).status, 401);
+        assert.equal((await finish(client, { code: "abc", state })).status, 403);
+        assert.equal((await finish(professional, { code: "abc" })).status, 400);
+        assert.match((await finish(professional, { code: "abc", state: "not-a-token" })).body.error.message, /more than 10 minutes/);
+        // Someone else opened the link: neither profile gets the calendar
+        assert.match((await finish(other, { code: "abc", state })).body.error.message, /another Healing Hive account/);
+        assert.equal(googleCalls, 0, "Google is not asked until all of that is settled");
+
+        const refused = await finish(professional, { code: "abc", state });
+        assert.equal(refused.status, 400);
+        assert.match(refused.body.error.message, /Google did not accept/);
+        assert.deepEqual([await connected(professional), await connected(other)], [false, false]);
+
+        googleAnswer = [{ refresh_token: "refresh", id_token: `x.${Buffer.from(JSON.stringify({ email: "me@example.com" })).toString("base64url")}.x` }, 200];
+        assert.deepEqual((await finish(professional, { code: "abc", state })).body, { connected: true });
+        assert.deepEqual([await connected(professional), await connected(other)], [true, false]);
+        const status = await api.get("/api/v1/google/status").set("Authorization", `Bearer ${professional.token}`);
+        assert.equal(status.body.email, "me@example.com");
     } finally {
         globalThis.fetch = realFetch;
     }

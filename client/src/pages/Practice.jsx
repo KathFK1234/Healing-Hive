@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, CalendarCheck, CalendarDays, ExternalLink, FileText, Inbox, NotebookPen } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -15,13 +15,8 @@ import { JoinButton, SessionActions, SessionCard } from './Sessions';
 import { IntakeNoteButton, useIntakeEnabled, useSharedIntake } from '@/components/IntakeNotes';
 
 const calendarMessages = {
-  connected: ['Google Calendar connected', 'success'],
-  cancelled: ['Google Calendar was not connected, because the Google sign-in was cancelled', 'error'],
-  unavailable: ["Google Calendar isn't set up on this server yet, so it can't be connected", 'error'],
-  expired: ['The Google sign-in took more than 10 minutes or was used twice. Please connect again', 'error'],
-  'not-approved': ['Only an approved professional can connect a calendar. Your application is still being reviewed', 'error'],
-  refused: ['Google did not accept the connection. Please connect again, and allow calendar access when Google asks', 'error'],
-  failed: ['Google Calendar was connected, but saving it failed on our side. Please try again', 'error'],
+  cancelled: 'Google Calendar was not connected, because the Google sign-in was cancelled',
+  unavailable: "Google Calendar isn't set up on this server yet, so it can't be connected",
 };
 
 // The API sends completed sessions newest first, this many at a time. Must
@@ -32,17 +27,40 @@ const COMPLETED_PAGE_SIZE = 20;
 const Practice = () => {
   usePageTitle('My practice');
   const toast = useToast();
+  const queryClient = useQueryClient();
+  const { hash } = useLocation();
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState(params.get('calendar') ? 'profile' : 'sessions');
   const profile = useQuery({ queryKey: ['professionals', 'me'], queryFn: () => api.get('/professionals/me') });
 
-  // Google sends the professional back here with ?calendar=... after connecting
+  // Google sends the professional back here with ?calendar=... after they
+  // answer. On "finish" its code comes after the #, and connecting is done
+  // here, signed in, so that only the account that started can finish.
+  const { mutate: finishCalendar } = useMutation({
+    mutationFn: (answer) => api.post('/google/connect', answer),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['google'] });
+      toast('Google Calendar connected');
+    },
+    onError: (error) => toast(error.message, 'error'),
+  });
+  const handled = useRef(false);
+  const calendar = params.get('calendar');
   useEffect(() => {
-    const message = calendarMessages[params.get('calendar')];
-    if (!message) return;
-    toast(...message);
+    // Once only: Google's code works a single time
+    if (!calendar || handled.current) return;
+    handled.current = true;
+    const answer = new URLSearchParams(hash.slice(1));
+    // Takes the code out of the address bar too
     setParams({}, { replace: true });
-  }, [params, setParams, toast]);
+    if (calendar !== 'finish') {
+      if (calendarMessages[calendar]) toast(calendarMessages[calendar], 'error');
+    } else if (answer.get('code') && answer.get('state')) {
+      finishCalendar({ code: answer.get('code'), state: answer.get('state') });
+    } else {
+      toast('Google Calendar was not connected, because the Google sign-in did not finish. Please connect again', 'error');
+    }
+  }, [calendar, hash, setParams, toast, finishCalendar]);
 
   return <QueryState query={profile}>{(data) => <PracticeFor profile={data} tab={tab} setTab={setTab} />}</QueryState>;
 };
