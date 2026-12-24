@@ -6,6 +6,7 @@ import { openSlots } from "./slots.js";
 import { busyTimes } from "../google/google.service.js";
 import Certificate from "./certificate.model.js";
 import { escapeRegex } from "../../utils/escapeRegex.js";
+import { paging } from "../../utils/paging.js";
 import { certificateFromRequest, certificateSummary, saveCertificate, sendCertificate } from "./certificate.js";
 
 const PUBLIC_USER_FIELDS = "fullName";
@@ -39,7 +40,7 @@ const quickBusyTimes = (professional) => Promise.race([
 
 // Public directory. Only approved profiles are ever returned.
 async function listProfessionals(req, res) {
-    const { q, type, specialty, language, sort, page, limit } = req.filters;
+    const { q, type, specialty, language, sort, limit } = req.filters;
     const filter = { status: "approved", type: type || { $in: ["therapist", "peer"] } };
     if (specialty) filter.specialties = specialty;
     if (language) filter.languages = language;
@@ -79,13 +80,8 @@ async function listProfessionals(req, res) {
     };
     professionals.sort(sorters[sort]);
 
-    const start = (page - 1) * limit;
-    res.json({
-        items: professionals.slice(start, start + limit),
-        total: professionals.length,
-        page,
-        pages: Math.max(1, Math.ceil(professionals.length / limit)),
-    });
+    const { page, pages, skip } = paging(professionals.length, req.filters.page, limit);
+    res.json({ items: professionals.slice(skip, skip + limit), total: professionals.length, page, pages });
 }
 
 async function getProfessional(req, res) {

@@ -278,7 +278,7 @@ function NuggetReview() {
                 </li>
               ))}
             </ul>
-            <Pager page={page} pages={data.pages} onChange={setPage} />
+            <Pager page={data.page} pages={data.pages} onChange={setPage} />
           </>
         )}
       </QueryState>
@@ -331,7 +331,7 @@ function People() {
         />
       </div>
       <QueryState query={query}>
-        {({ items: users, total, pages }) => users.length === 0 ? (
+        {({ items: users, total, page: served, pages }) => users.length === 0 ? (
           <EmptyState icon={Users} title={q ? 'Nobody matches that search' : 'Nobody has signed up yet'} />
         ) : (
           <>
@@ -359,7 +359,7 @@ function People() {
                 </tbody>
               </table>
             </Card>
-            <Pager page={page} pages={pages} onChange={setPage} />
+            <Pager page={served} pages={pages} onChange={setPage} />
           </>
         )}
       </QueryState>
@@ -368,6 +368,7 @@ function People() {
 }
 
 // Previous / Next under a list that comes a page at a time
+// `page` is the one the server sent: asked for one past the end, it sends the last
 function Pager({ page, pages, onChange }) {
   if (pages <= 1) return null;
   return (

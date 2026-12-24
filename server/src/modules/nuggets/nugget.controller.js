@@ -1,24 +1,24 @@
 import Nugget from "./nugget.model.js";
 import User from "../users/user.model.js";
 import ApiError from "../../utils/ApiError.js";
+import { paging } from "../../utils/paging.js";
 
 const isAdmin = (user) => user?.role === "admin";
 
 // Public feed. Everyone sees published nuggets; admins can ask for other statuses.
 async function getNuggets(req, res) {
-    const { topic, status, page, limit } = req.filters;
+    const { topic, status, limit } = req.filters;
     const filter = { status: isAdmin(req.user) && status ? status : "published" };
     if (topic) filter.topic = topic;
 
-    const [items, total] = await Promise.all([
-        Nugget.find(filter)
-            .sort({ publishedAt: -1, createdAt: -1 })
-            .skip((page - 1) * limit)
-            .limit(limit)
-            .populate("author", "fullName"),
-        Nugget.countDocuments(filter),
-    ]);
-    res.json({ items, total, page, pages: Math.max(1, Math.ceil(total / limit)) });
+    const total = await Nugget.countDocuments(filter);
+    const { page, pages, skip } = paging(total, req.filters.page, limit);
+    const items = await Nugget.find(filter)
+        .sort({ publishedAt: -1, createdAt: -1, _id: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate("author", "fullName");
+    res.json({ items, total, page, pages });
 }
 
 // Days since 1970 on the East Africa Time calendar (UTC+3, all year), so

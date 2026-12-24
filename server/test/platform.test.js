@@ -528,6 +528,10 @@ test("admins can search everyone and page through them", async () => {
     assert.equal((await api.get("/api/v1/admin/users?q=%00").set(admin.auth)).status, 200);
     const second = await api.get("/api/v1/admin/users?page=2").set(admin.auth);
     assert.equal(second.body.items.length, first.body.total - 50);
+    // past the end (an old link, or the last page just emptied) is the last page
+    const past = await api.get("/api/v1/admin/users?page=9").set(admin.auth);
+    assert.equal(past.body.page, 2);
+    assert.deepEqual(past.body.items, second.body.items);
 
     const found = await api.get("/api/v1/admin/users?q=ACHIENG").set(admin.auth);
     assert.deepEqual(found.body.items.map((u) => u.fullName), ["Achieng Otieno"]);
@@ -536,6 +540,30 @@ test("admins can search everyone and page through them", async () => {
     // the search is text, not a pattern
     assert.equal((await api.get("/api/v1/admin/users?q=.*").set(admin.auth)).body.total, 0);
     assert.equal(byEmail.body.items[0].password, undefined);
+});
+
+test("a list page past the end serves the last page there is", async () => {
+    const admin = await makeAdmin(api);
+    const Nugget = mongoose.model("Nugget");
+    const made = await Nugget.insertMany(Array.from({ length: 3 }, (_, i) => ({ title: `Waiting ${i}`, content: "Something to read.", topic: "Coping Strategies", type: "tip", status: "review" })));
+    const waiting = (page) => api.get(`/api/v1/nuggets?status=review&limit=2&page=${page}`).set(admin.auth);
+
+    const last = await waiting(2);
+    assert.equal(last.body.pages, 2);
+    assert.equal(last.body.items.length, 1);
+    // publishing the only one on page 2 leaves page 1, not an empty page
+    await api.patch(`/api/v1/nuggets/${last.body.items[0]._id}`).set(admin.auth).send({ status: "published" }).expect(200);
+    const after = await waiting(2);
+    assert.deepEqual([after.body.page, after.body.pages, after.body.items.length], [1, 1, 2]);
+    // an empty list is still page 1 of 1
+    await Nugget.deleteMany({ _id: { $in: made.map((nugget) => nugget._id) } });
+    const none = await waiting(2);
+    assert.deepEqual([none.body.page, none.body.pages, none.body.items.length], [1, 1, 0]);
+
+    await makeProfessional(api, admin);
+    const people = await api.get("/api/v1/professionals?limit=1&page=99");
+    assert.equal(people.body.page, people.body.pages);
+    assert.equal(people.body.items.length, 1);
 });
 
 test("the Google callback says when Google Calendar is not set up on this server", async () => {

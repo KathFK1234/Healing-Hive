@@ -10,6 +10,7 @@ import { validate, validateId } from "../../middleware/validate.js";
 import env from "../../config/env.js";
 import { sendMail } from "../../utils/mailer.js";
 import { escapeRegex } from "../../utils/escapeRegex.js";
+import { paging } from "../../utils/paging.js";
 import { cancelUpcomingSessions } from "../sessions/cancel.js";
 import Certificate from "../professionals/certificate.model.js";
 import { certificateSummary, sendCertificate } from "../professionals/certificate.js";
@@ -108,14 +109,13 @@ const peopleSchema = z.object({
 
 // Everyone, newest first, a page at a time; q matches a name or an email.
 router.get("/users", validate({ query: peopleSchema }), async (req, res) => {
-    const { q, page } = req.filters;
+    const { q } = req.filters;
     const pattern = q && new RegExp(escapeRegex(q), "i");
     const filter = pattern ? { $or: [{ fullName: pattern }, { email: pattern }] } : {};
-    const [items, total] = await Promise.all([
-        User.find(filter).sort({ createdAt: -1 }).skip((page - 1) * PEOPLE_PER_PAGE).limit(PEOPLE_PER_PAGE).select("fullName email role createdAt"),
-        User.countDocuments(filter),
-    ]);
-    res.json({ items, total, page, pages: Math.max(1, Math.ceil(total / PEOPLE_PER_PAGE)) });
+    const total = await User.countDocuments(filter);
+    const { page, pages, skip } = paging(total, req.filters.page, PEOPLE_PER_PAGE);
+    const items = await User.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(PEOPLE_PER_PAGE).select("fullName email role createdAt");
+    res.json({ items, total, page, pages });
 });
 
 export default router;
