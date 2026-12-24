@@ -26,7 +26,8 @@ reportIndexFailures();
 for (const signal of ["SIGINT", "SIGTERM"]) {
     process.on(signal, () => {
         server.close(async () => {
-            // Sign-up and reset links are written just after their answer
+            // Sign-up and reset links are written just after their answer, and
+            // some emails are still on their way
             await afterAnswerSettled();
             await disconnectDb();
             process.exit(0);

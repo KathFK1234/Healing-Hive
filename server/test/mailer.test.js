@@ -2,7 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import "./setup.js";
-import { failureLog, parseSender, sendWithBrevo } from "../src/utils/mailer.js";
+import env from "../src/config/env.js";
+import { afterAnswerSettled } from "../src/utils/afterAnswer.js";
+import { failureLog, parseSender, sendMail, sendWithBrevo } from "../src/utils/mailer.js";
 
 const message = { from: "Healing Hive <hello@example.com>", to: "person@example.com", subject: "Hello", text: "Body" };
 
@@ -52,4 +54,27 @@ test("a refused email fails with Brevo's code, not its message", async (t) => {
         assert.equal(err.message, "Brevo answered 400 (invalid_parameter)");
         return true;
     });
+});
+
+test("stopping the server waits for an email nobody is waiting for", async (t) => {
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    let answered = false;
+    const server = http.createServer(async (req, res) => {
+        await held;
+        answered = true;
+        res.writeHead(201, { "content-type": "application/json" }).end("{}");
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const before = { isTest: env.isTest, BREVO_API_KEY: env.BREVO_API_KEY, BREVO_API_URL: env.BREVO_API_URL };
+    Object.assign(env, { isTest: false, BREVO_API_KEY: "test-key", BREVO_API_URL: `http://127.0.0.1:${server.address().port}/v3` });
+    t.after(() => {
+        Object.assign(env, before);
+        server.close();
+    });
+
+    sendMail({ to: message.to, subject: message.subject, text: message.text });
+    setTimeout(release, 50);
+    await afterAnswerSettled();
+    assert.equal(answered, true);
 });

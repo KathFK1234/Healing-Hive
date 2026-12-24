@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import env from "../config/env.js";
+import { untilDone } from "./afterAnswer.js";
 
 // Two ways out: Brevo's HTTPS API when BREVO_API_KEY is set (it works on hosts
 // that block SMTP, such as Railway's Hobby plan), otherwise any SMTP provider.
@@ -66,8 +67,11 @@ export const failureLog = (subject, err) => {
 };
 
 // Sends one email. Never throws: a failed notification must not fail the
-// booking or sign-up that triggered it.
-export async function sendMail({ to, subject, text }) {
+// booking or sign-up that triggered it. Counted as under way until it ends, so
+// a restart (each deploy is one) doesn't cut off an email nobody waited for.
+export const sendMail = (mail) => untilDone(deliver(mail));
+
+async function deliver({ to, subject, text }) {
     const message = { from: env.MAIL_FROM, to, subject, text: `${text}\n\nHealing Hive · St;ll Here` };
 
     if (env.isTest) {
