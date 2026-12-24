@@ -308,6 +308,23 @@ test("a request whose time has passed cannot be confirmed, only declined", async
     }
 });
 
+test("a request from someone who has deleted their account cannot be confirmed, only declined", async () => {
+    const mongoose = (await import("mongoose")).default;
+    const therapist = await makeProfessional(api, await makeAdmin(api));
+    const client = await signUp(api);
+    const [slot] = (await api.get(`/api/v1/professionals/${therapist.profileId}`)).body.slots;
+    const session = (await api.post("/api/v1/sessions").set(client.auth).send({ professionalId: therapist.profileId, scheduledAt: slot })).body;
+    // As it is when the request was saved while the account was being deleted
+    await mongoose.model("User").deleteOne({ _id: client.user._id });
+
+    const confirm = await api.patch(`/api/v1/sessions/${session._id}/status`).set(therapist.auth).send({ status: "confirmed" });
+    assert.equal(confirm.status, 409);
+    assert.match(confirm.body.error.message, /deleted their Healing Hive account/);
+    assert.equal((await mongoose.model("Session").findById(session._id)).status, "pending");
+    const decline = await api.patch(`/api/v1/sessions/${session._id}/status`).set(therapist.auth).send({ status: "cancelled" });
+    assert.equal(decline.status, 200);
+});
+
 test("directory filters only offer what the directory lists", async () => {
     const admin = await makeAdmin(api);
     await makeProfessional(api, admin, { specialties: ["Anxiety"], languages: ["English"] });

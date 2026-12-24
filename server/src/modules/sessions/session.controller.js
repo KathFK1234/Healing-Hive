@@ -184,15 +184,21 @@ async function updateStatus(req, res) {
         throw ApiError.badRequest("A session cannot be completed before it has started");
     }
 
-    // Only the first of two taps moves the session on, so the other person
-    // hears about it once.
-    const claimed = await Session.updateOne({ _id: session._id, status: session.status }, { status: req.body.status, active: req.body.status === "confirmed" });
-    if (!claimed.modifiedCount) throw ApiError.conflict("This session was just changed. Refresh the page to see where it stands");
-
     const [client, professionalUser] = await Promise.all([
         User.findById(session.client).select("fullName email"),
         User.findById(session.professional.user).select("fullName email"),
     ]);
+
+    // Their upcoming sessions go with the account, but one sent just as it was
+    // being deleted can be left over
+    if (req.body.status === "confirmed" && !client) {
+        throw ApiError.conflict("This person has deleted their Healing Hive account, so the request can't be confirmed. You can still decline it");
+    }
+
+    // Only the first of two taps moves the session on, so the other person
+    // hears about it once.
+    const claimed = await Session.updateOne({ _id: session._id, status: session.status }, { status: req.body.status, active: req.body.status === "confirmed" });
+    if (!claimed.modifiedCount) throw ApiError.conflict("This session was just changed. Refresh the page to see where it stands");
 
     if (req.body.status === "confirmed") {
         const meeting = await arrangeMeeting({
