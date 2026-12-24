@@ -13,7 +13,7 @@ const availability = z.array(z.object({
 // Fields a professional may change about themselves at any time.
 export const profileFields = {
     title: z.string().trim().max(80).optional(),
-    organisationName: z.string().trim().max(120).optional(),
+    organisationName: z.string().trim().min(1, "Enter the name of your institution").max(120).optional(),
     bio: z.string().trim().max(1500).optional(),
     specialties: tags.optional(),
     languages: tags.optional(),

@@ -333,6 +333,11 @@ test("an institution invites professionals, who must accept, and sees numbers bu
     assert.equal((await api.get(`/api/v1/professionals/${institutionId}`)).status, 404);
     assert.equal((await api.get("/api/v1/institutions/me").set(therapist.auth)).status, 403);
 
+    // its invitations carry its name, so an edit can't blank it
+    const blank = await api.patch("/api/v1/professionals/me").set(institution.auth).send({ organisationName: "   " });
+    assert.equal(blank.status, 400);
+    assert.equal(blank.body.error.message, "Enter the name of your institution");
+
     assert.equal((await api.post("/api/v1/institutions/me/members").set(institution.auth).send({ email: client.user.email })).status, 400);
     const invited = await api.post("/api/v1/institutions/me/members").set(institution.auth).send({ email: therapist.user.email });
     assert.equal(invited.status, 201);
