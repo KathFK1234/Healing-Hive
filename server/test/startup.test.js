@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import "./setup.js";
 
 // The seed runs before every deploy (preDeploy in .railway/railway.ts), so what
 // it prints when it cannot start is what the host's Deploy Logs show.
@@ -13,8 +14,9 @@ function runSeed(env) {
         cwd: serverDir,
         encoding: "utf8",
         timeout: 20000,
-        // DOTENV_CONFIG_PATH: never read a local server/.env
-        env: { PATH: process.env.PATH, DOTENV_CONFIG_PATH: "/nonexistent", NODE_ENV: "production", JWT_SECRET: "x".repeat(32), ...env },
+        // DOTENV_CONFIG_PATH: never read a local server/.env. No waiting for a
+        // database that will never be there.
+        env: { PATH: process.env.PATH, DOTENV_CONFIG_PATH: "/nonexistent", NODE_ENV: "production", JWT_SECRET: "x".repeat(32), DB_WAIT_SECONDS: "0", ...env },
     });
 }
 
@@ -24,6 +26,25 @@ test("the seed says in one line why it could not reach the database", () => {
     assert.equal(result.status, 1);
     assert.match(result.stderr, /^Could not connect to the database: .*ECONNREFUSED.*\(nothing answered at the address in MONGO_URI/m);
     assert.doesNotMatch(result.stderr, /node_modules/, "no stack trace");
+});
+
+test("starting up waits for a database that is slow to wake, but not for a wrong password", async () => {
+    const { connectPatiently } = await import("../src/config/db.js");
+    const refused = new Error("connect ECONNREFUSED 10.0.0.1:27017");
+    const lines = [];
+    let tries = 0;
+    const waking = async () => { if (++tries < 4) throw refused; return "connected"; };
+    assert.equal(await connectPatiently({ waitMs: 5000, pauseMs: 5, connect: waking, log: (line) => lines.push(line) }), "connected");
+    assert.equal(tries, 4);
+    assert.equal(lines.length, 1, "says so once");
+
+    // Still nothing when the time is up: the real reason comes through
+    await assert.rejects(connectPatiently({ waitMs: 60, pauseMs: 5, connect: async () => { throw refused; }, log: () => {} }), refused);
+
+    tries = 0;
+    const denied = async () => { tries += 1; throw new Error("Authentication failed."); };
+    await assert.rejects(connectPatiently({ waitMs: 5000, pauseMs: 5, connect: denied, log: () => {} }), /Authentication failed/);
+    assert.equal(tries, 1);
 });
 
 test("missing or wrong settings are named before anything starts", () => {
@@ -110,6 +131,8 @@ test("the Railway settings file keeps the API's deploy settings", () => {
     assert.match(read("server/src/app.js"), /app\.use\("\/api\/v1", routes\)/);
     assert.match(read("server/src/routes.js"), /router\.get\("\/health",/);
     assert.equal(setting(/^\s*healthcheckTimeout: (\d+),$/m), "60");
+    // Starting may wait this long for the database, plus one last 10 s attempt
+    assert.ok(Number(read("server/src/config/env.js").match(/DB_WAIT_SECONDS: .*default\((\d+)\)/)[1]) + 10 < 60);
     assert.match(setting(/buildCommand: "([^"]+)"/), /^echo 'API only/);
 
     // The pre-deploy seed names a real script of the server workspace

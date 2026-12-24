@@ -10,6 +10,10 @@ const schema = z.object({
         .string({ error: "MONGO_URI is required" })
         .min(1, "MONGO_URI is required")
         .regex(/^mongodb(\+srv)?:\/\//, "MONGO_URI must start with mongodb:// or mongodb+srv://"),
+    // How long the server and the seed keep trying to reach the database when
+    // they start. With one last 10 second attempt it must stay under Railway's
+    // healthcheckTimeout (60).
+    DB_WAIT_SECONDS: z.coerce.number().min(0).max(300).default(45),
     JWT_SECRET: z
         .string({ error: "JWT_SECRET is required" })
         .min(32, "JWT_SECRET must be at least 32 characters"),

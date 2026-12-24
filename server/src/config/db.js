@@ -32,10 +32,31 @@ function hint(error) {
     return "check MONGO_URI";
 }
 
+// Out of reach for now, as opposed to a wrong password or host name, which
+// trying again can't mend
+const mayStillWake = (error) => /ECONNREFUSED|ECONNRESET|EHOSTUNREACH|ETIMEDOUT|EAI_AGAIN|timed out/i.test(error.message || "");
+
+// Connects, trying again for up to `waitMs` while the database is out of reach.
+// The database sleeps when idle (#219), and once took longer to wake than one
+// attempt lasts, which failed the deploy (#294). Only for starting up, when
+// nobody is waiting: a person's request keeps connectDb's short limit.
+export async function connectPatiently({ waitMs = env.DB_WAIT_SECONDS * 1000, pauseMs = 1000, connect = () => connectDb(), log = console.log } = {}) {
+    const giveUpAt = Date.now() + waitMs;
+    for (let attempt = 1; ; attempt++) {
+        try {
+            return await connect();
+        } catch (error) {
+            if (!mayStillWake(error) || Date.now() + pauseMs >= giveUpAt) throw error;
+            if (attempt === 1) log("The database isn't answering yet (it may be waking up), trying again");
+            await new Promise((resolve) => setTimeout(resolve, pauseMs));
+        }
+    }
+}
+
 // For the server and the seed script: connect, or say why not and stop.
 export async function connectDbOrExit() {
     try {
-        return await connectDb();
+        return await connectPatiently();
     } catch (error) {
         console.error(`Could not connect to the database: ${error.message} (${hint(error)})`);
         process.exit(1);
