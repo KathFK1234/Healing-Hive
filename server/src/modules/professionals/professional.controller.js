@@ -112,8 +112,12 @@ async function getProfessional(req, res) {
 }
 
 // Reviews are shown without names: people should be able to be honest about
-// therapy without the world knowing they had it.
+// therapy without the world knowing they had it. Shown only while the profile
+// is: once someone leaves the directory, what clients wrote about them does too.
 async function getReviews(req, res) {
+    const listed = await Professional.exists({ _id: req.params.id, status: "approved", type: { $ne: "institution" } });
+    if (!listed) throw ApiError.notFound("Professional");
+
     const reviews = await Review.find({ professional: req.params.id })
         .sort({ createdAt: -1 })
         .limit(30)
