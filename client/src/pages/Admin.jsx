@@ -67,7 +67,8 @@ function Applications() {
       setRejecting(null);
       toast(decision === 'approved' ? 'Approved and listed' : application.status === 'approved' ? 'Removed from the directory' : 'Application sent back');
     },
-    onError: (error) => toast(error.message, 'error'),
+    // The dialog shows its own error; Approve, which has none, gets a toast
+    onError: (error, { decision }) => { if (decision === 'approved') toast(error.message, 'error'); },
   });
 
   const download = useMutation({
@@ -109,7 +110,7 @@ function Applications() {
                     </div>
                     {status !== 'approved' && (
                       <div className="flex gap-2">
-                        {status === 'pending' && <Button variant="outline" size="sm" onClick={() => { setNote(''); setRejecting(application); }}>Send back</Button>}
+                        {status === 'pending' && <Button variant="outline" size="sm" onClick={() => { review.reset(); setNote(''); setRejecting(application); }}>Send back</Button>}
                         <Button
                           size="sm"
                           disabled={needsCertificate}
@@ -121,7 +122,7 @@ function Applications() {
                         </Button>
                       </div>
                     )}
-                    {status === 'approved' && <Button variant="outline" size="sm" onClick={() => { setNote(''); setRejecting(application); }}>Remove from directory</Button>}
+                    {status === 'approved' && <Button variant="outline" size="sm" onClick={() => { review.reset(); setNote(''); setRejecting(application); }}>Remove from directory</Button>}
                   </div>
 
                   <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
@@ -189,6 +190,7 @@ function Applications() {
         <Field label={removing ? 'Why are they being removed?' : 'What needs to change?'} hint="The applicant will see this.">
           {(field) => <Textarea {...field} rows={4} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />}
         </Field>
+        <FormError error={review.error} />
       </Modal>
     </>
   );

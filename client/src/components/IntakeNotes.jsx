@@ -202,9 +202,12 @@ function Keys() {
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['intake', 'tokens'] }); toast('Key removed. It no longer works'); },
     onError: (error) => toast(error.message, 'error'),
   });
+  // Said in the dialog, not as a toast: those sit behind an open dialog
+  const [copied, setCopied] = useState('');
   const copy = async (text) => {
-    try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Copy it by hand: select the text and copy', 'error'); }
+    try { await navigator.clipboard.writeText(text); setCopied('Copied'); } catch { setCopied('Copy it by hand: select the text and copy'); }
   };
+  const closeMade = () => { setMade(null); setCopied(''); };
   return (
     <div className="mt-6">
       <h3 className="font-semibold">Keys for your assistant</h3>
@@ -235,7 +238,7 @@ function Keys() {
         <Button type="submit" variant="outline" loading={make.isPending} disabled={!form.name.trim()}>Make a key</Button>
       </form>
       <FormError error={make.error} />
-      <Modal open={!!made} onClose={() => setMade(null)} title="Your new key" footer={<Button onClick={() => setMade(null)}>Done</Button>}>
+      <Modal open={!!made} onClose={closeMade} title="Your new key" footer={<Button onClick={closeMade}>Done</Button>}>
         {made && (
           <div className="space-y-4">
             <p>Give these two to your assistant. The key is shown only now: if you lose it, remove it and make another.</p>
@@ -245,7 +248,10 @@ function Keys() {
             <Field label="Key (send it as a Bearer token)">
               {(field) => <Input {...field} readOnly value={made.token} onFocus={(event) => event.target.select()} />}
             </Field>
-            <Button variant="outline" size="sm" onClick={() => copy(made.token)}><Copy className="h-4 w-4" aria-hidden="true" /> Copy the key</Button>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button variant="outline" size="sm" onClick={() => copy(made.token)}><Copy className="h-4 w-4" aria-hidden="true" /> Copy the key</Button>
+              <p role="status" className="text-sm font-semibold">{copied}</p>
+            </div>
           </div>
         )}
       </Modal>

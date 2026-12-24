@@ -9,6 +9,8 @@ const ToastContext = createContext(() => {});
 let nextId = 0;
 
 // Short confirmations ("Saved") that appear briefly and go away on their own.
+// Not for anything said while a dialog is open: the browser keeps the page
+// behind it dimmed and silent, toasts included. Say it inside the dialog.
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
 
