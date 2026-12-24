@@ -26,10 +26,15 @@ const Institution = () => {
     onSuccess: () => {
       refresh();
       setInviting(false);
-      setEmail('');
       toast('Invitation sent');
     },
   });
+
+  const openInvite = () => {
+    invite.reset();
+    setEmail('');
+    setInviting(true);
+  };
 
   const remove = useMutation({
     mutationFn: (member) => api.delete(`/institutions/me/members/${member._id}`),
@@ -62,7 +67,7 @@ const Institution = () => {
             <PageHeader
               title={institution.organisationName || 'My institution'}
               description={totals.ratingCount ? <RatingSummary average={totals.ratingAverage} count={totals.ratingCount} /> : 'How your team is doing on Healing Hive.'}
-              action={<Button onClick={() => { invite.reset(); setInviting(true); }}><UserPlus className="h-5 w-5" aria-hidden="true" /> Invite a professional</Button>}
+              action={<Button onClick={openInvite}><UserPlus className="h-5 w-5" aria-hidden="true" /> Invite a professional</Button>}
             />
 
             <StatTiles tiles={tiles} />
@@ -75,7 +80,7 @@ const Institution = () => {
             {tab === 'details' ? (
               <Card><ProfessionalForm profile={institution} mode="edit" type="institution" mutation={save} submitLabel="Save details" /></Card>
             ) : members.length === 0 ? (
-              <EmptyState icon={Users} title="Nobody on your team yet" action={<Button onClick={() => setInviting(true)}>Invite a professional</Button>}>
+              <EmptyState icon={Users} title="Nobody on your team yet" action={<Button onClick={openInvite}>Invite a professional</Button>}>
                 Invite therapists and peer counsellors who are already verified on Healing Hive. They choose whether to accept.
               </EmptyState>
             ) : (

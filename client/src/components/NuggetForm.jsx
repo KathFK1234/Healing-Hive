@@ -16,13 +16,20 @@ export function NuggetForm({ open, onClose }) {
   const set = (key) => (event) => setForm({ ...form, [key]: event.target.value });
   const isAdmin = user?.role === 'admin';
 
+  // The form stays on the page while closed, so leaving it empties it: what
+  // was discarded, and any error, must not be back the next time it opens
+  const close = () => {
+    setForm(blank);
+    save.reset();
+    onClose();
+  };
+
   const save = useMutation({
     mutationFn: () => api.post('/nuggets', { ...form, readMinutes: Number(form.readMinutes), status: isAdmin ? 'published' : undefined }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['nuggets'] });
       queryClient.invalidateQueries({ queryKey: ['admin'] });
-      setForm(blank);
-      onClose();
+      close();
       toast(isAdmin ? 'Nugget published' : 'Sent for review. Thank you!');
     },
   });
@@ -30,12 +37,12 @@ export function NuggetForm({ open, onClose }) {
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={close}
       dirty={Boolean(form.title || form.content)}
       title="Write a nugget"
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" onClick={close}>Cancel</Button>
           <Button type="submit" form="nugget-form" loading={save.isPending}>{isAdmin ? 'Publish' : 'Send for review'}</Button>
         </>
       }

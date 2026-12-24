@@ -81,7 +81,7 @@ const Companion = () => {
         title="AI companion"
         description="A supportive listener for any hour. It is not a therapist and can't replace one."
         action={messages.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={() => setConfirmClear(true)}><Trash2 className="h-4 w-4" aria-hidden="true" /> Clear chat</Button>
+          <Button variant="ghost" size="sm" onClick={() => { clear.reset(); setConfirmClear(true); }}><Trash2 className="h-4 w-4" aria-hidden="true" /> Clear chat</Button>
         )}
       />
 
