@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTokenStore } from './tokenStore.js';
+import { accountOf, createTokenStore, takenOver } from './tokenStore.js';
 
 const working = () => {
   const items = new Map();
@@ -30,4 +30,21 @@ test('with storage blocked, the session lasts until the page is reloaded', () =>
     store.set('abc');
     assert.equal(createTokenStore(storage).get(), null, 'gone after a reload');
   }
+});
+
+const tokenWith = (payload) => `x.${btoa(JSON.stringify(payload)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')}.y`;
+
+test('a token says whose session it is, and a broken one says nobody', () => {
+  assert.equal(accountOf(tokenWith({ sub: 'one', note: '\u00ff\u00fe?>' })), 'one');
+  assert.notEqual(accountOf(tokenWith({ sub: 'one' })), accountOf(tokenWith({ sub: 'two' })));
+  for (const broken of [null, undefined, '', 'abc', 'a.b.c', tokenWith({})]) assert.equal(accountOf(broken), null);
+});
+
+test('an answer is only for the account that asked, whatever its session', () => {
+  const [one, oneAgain, two] = [{ sub: 'one', iat: 1 }, { sub: 'one', iat: 2 }, { sub: 'two' }].map(tokenWith);
+  assert.equal(takenOver(one, two), true);
+  assert.equal(takenOver(one, one), false);
+  assert.equal(takenOver(one, oneAgain), false, 'a new session after a password change');
+  assert.equal(takenOver(null, two), false, 'asked for while signed out');
+  assert.equal(takenOver(one, null), false, 'signed out since: there is nobody to mix it up with');
 });

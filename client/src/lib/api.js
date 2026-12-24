@@ -1,8 +1,8 @@
 // The one place the app talks to the server. Pages call api.get / api.post and
 // get parsed data back, or an ApiError with a message that is safe to show.
-import { errorForAnswer, errorForNoAnswer, isOutage } from './apiError';
+import { ApiError, errorForAnswer, errorForNoAnswer, isOutage } from './apiError';
 import { outage } from './outage';
-import { createTokenStore } from './tokenStore';
+import { createTokenStore, takenOver } from './tokenStore';
 
 // Where the API lives: another origin on GitHub Pages, this one in development
 export const API_ORIGIN = import.meta.env.VITE_API_URL || '';
@@ -43,6 +43,10 @@ async function request(method, path, body, { file, fileType, asFile, waitMs = fi
     throw failure;
   }
 
+  // Asked for by someone who has since been replaced here (another tab signed
+  // someone else in): their answer must not reach the new person's pages.
+  if (takenOver(token, tokenStore.get())) throw new ApiError(401, 'SESSION_CHANGED', 'Another account has signed in on this browser since, so this was not shown');
+
   const contentType = response.headers.get('content-type') || '';
   // A file from the API. A web page instead means some other site answered.
   if (asFile && response.ok && !contentType.includes('text/html')) {
@@ -62,7 +66,8 @@ async function request(method, path, body, { file, fileType, asFile, waitMs = fi
   }
 
   // An expired or invalid session: tell the auth context so it can sign out.
-  if (failure.status === 401 && data?.error?.message && token) window.dispatchEvent(new Event('hh:signed-out'));
+  // Not when a newer session has replaced it since this was sent.
+  if (failure.status === 401 && data?.error?.message && token && token === tokenStore.get()) window.dispatchEvent(new Event('hh:signed-out'));
   // The privacy notice changed while the app was open: show it again.
   if (failure.code === 'CONSENT_REQUIRED') window.dispatchEvent(new Event('hh:consent-needed'));
 

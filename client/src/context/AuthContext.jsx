@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, tokenStore } from '@/lib/api';
 import { worthRetrying } from '@/lib/apiError';
+import { TOKEN_KEY, accountOf } from '@/lib/tokenStore';
 
 const AuthContext = createContext(null);
 
@@ -40,6 +41,23 @@ export function AuthProvider({ children }) {
     window.addEventListener('hh:signed-out', expire);
     return () => window.removeEventListener('hh:signed-out', expire);
   }, [expire]);
+
+  // Another tab signed out, or signed in, and every tab sends the session
+  // that is stored. So this one follows: otherwise it would go on showing one
+  // person's pages while saving what is written there to another's account.
+  useEffect(() => {
+    const follow = (event) => {
+      if (event.key !== TOKEN_KEY && event.key !== null) return;
+      const stored = tokenStore.get();
+      if (!stored) return expire();
+      // The same person with a new session (they changed their password there)
+      // keeps their place; for anyone else nothing of the last person stays
+      if (accountOf(stored) !== accountOf(token)) queryClient.clear();
+      setToken(stored);
+    };
+    window.addEventListener('storage', follow);
+    return () => window.removeEventListener('storage', follow);
+  }, [token, expire, queryClient]);
 
   // api.js fires this when the server wants agreement to the privacy notice
   // first: the account, fetched again, then says so and the notice is shown.
