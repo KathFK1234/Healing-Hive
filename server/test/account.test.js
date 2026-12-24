@@ -120,6 +120,25 @@ test("deleting an account needs the password and removes everything of the perso
     await signUp(api, { email: client.user.email });
 });
 
+test("someone who registers while the host's account is being deleted is told the event is cancelled", async (t) => {
+    const admin = await makeAdmin(api);
+    const host = await makeProfessional(api, admin);
+    const early = await signUp(api);
+    const late = await signUp(api);
+    const Event = model("Event");
+    await Event.create({ title: "Group breathing", eventDate: new Date(Date.now() + 72 * HOUR), host: host.user._id, participants: [early.user._id] });
+    const remove = Event.findOneAndDelete.bind(Event);
+    t.mock.method(Event, "findOneAndDelete", async (filter) => {
+        await Event.updateOne(filter, { $addToSet: { participants: late.user._id } });
+        return remove(filter);
+    });
+    assert.equal((await api.post("/api/v1/auth/me/delete").set(host.auth).send({ password: host.password })).status, 200);
+    for (const person of [early, late]) {
+        assert.equal(mailsTo(person.user.email).filter((mail) => /event was cancelled/.test(mail.subject)).length, 1);
+    }
+    assert.equal(await Event.countDocuments(), 0);
+});
+
 test("a session the professional completes while the client deletes their account stays completed", async () => {
     const admin = await makeAdmin(api);
     const therapist = await makeProfessional(api, admin);

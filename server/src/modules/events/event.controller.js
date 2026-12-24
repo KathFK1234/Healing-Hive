@@ -80,9 +80,11 @@ async function updateEvent(req, res) {
     Object.assign(event, req.body);
     await event.save();
 
-    // One email each, so nobody learns who else is going
+    // One email each, so nobody learns who else is going. To whoever is
+    // registered now it is saved: someone may have joined since it was read.
     if (moved) {
-        const people = await User.find({ _id: { $in: event.participants, $ne: req.user._id } }).select("fullName email");
+        const participants = await Event.distinct("participants", { _id: event._id });
+        const people = await User.find({ _id: { $in: participants, $ne: req.user._id } }).select("fullName email");
         await Promise.all(people.map((person) => sendMail({
             to: person.email,
             subject: "A Healing Hive event has moved",
@@ -93,11 +95,14 @@ async function updateEvent(req, res) {
 }
 
 async function deleteEvent(req, res) {
-    const event = await Event.findById(req.params.id);
-    if (!event) throw ApiError.notFound("Event");
-    if (!canManage(event, req.user)) throw ApiError.forbidden();
+    const found = await Event.findById(req.params.id);
+    if (!found) throw ApiError.notFound("Event");
+    if (!canManage(found, req.user)) throw ApiError.forbidden();
 
-    await event.deleteOne();
+    // As it was when it went, with anyone who joined since it was read. Only
+    // the first of two taps gets it, so people hear about it once.
+    const event = await Event.findOneAndDelete({ _id: found._id });
+    if (!event) throw ApiError.notFound("Event");
 
     // Tell everyone who registered, like a cancelled session, and the host if
     // someone else (an admin) removed it. One email each, so nobody learns who

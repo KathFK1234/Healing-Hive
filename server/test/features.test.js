@@ -291,6 +291,45 @@ test("deleting an event emails each person who registered, but not for a past ev
     assert.equal(outbox.length, 0);
 });
 
+test("someone who registers while an event is being moved or deleted is told too, once", async (t) => {
+    const admin = await makeAdmin(api);
+    const early = await signUp(api);
+    const late = await signUp(api);
+    const Event = (await import("../src/modules/events/event.model.js")).default;
+    const event = await Event.create({ title: "Study break", eventDate: new Date(Date.now() + 86400000), participants: [early.user._id] });
+    const everyone = [early.user.email, late.user.email].sort();
+
+    // What happens between the request reading the event and changing it
+    let meanwhile = () => Event.updateOne({ _id: event._id }, { $addToSet: { participants: late.user._id } });
+    const findById = Event.findById.bind(Event);
+    t.mock.method(Event, "findById", async (id) => {
+        const found = await findById(id);
+        await meanwhile();
+        return found;
+    });
+
+    outbox.length = 0;
+    const moved = await api.patch(`/api/v1/events/${event._id}`).set(admin.auth).send({ eventDate: new Date(Date.now() + 2 * 86400000).toISOString() });
+    assert.equal(moved.status, 200);
+    assert.deepEqual(outbox.map((mail) => mail.to).sort(), everyone);
+
+    await Event.updateOne({ _id: event._id }, { participants: [early.user._id] });
+    outbox.length = 0;
+    assert.equal((await api.delete(`/api/v1/events/${event._id}`).set(admin.auth)).status, 200);
+    assert.deepEqual(outbox.map((mail) => mail.to).sort(), everyone);
+
+    // Two deletes together: one deletes it and tells people, the other finds it gone
+    const again = await Event.create({ title: "Study break", eventDate: new Date(Date.now() + 86400000), participants: [early.user._id] });
+    let reading = 0;
+    let bothRead;
+    const both = new Promise((resolve) => { bothRead = resolve; });
+    meanwhile = () => { if (++reading === 2) bothRead(); return both; };
+    outbox.length = 0;
+    const answers = await Promise.all([1, 2].map(() => api.delete(`/api/v1/events/${again._id}`).set(admin.auth)));
+    assert.deepEqual(answers.map((res) => res.status).sort(), [200, 404]);
+    assert.deepEqual(outbox.map((mail) => mail.to), [early.user.email]);
+});
+
 test("an admin deleting someone's event tells the host, and an event under way says it ended early", async () => {
     const admin = await makeAdmin(api);
     const host = await makeProfessional(api, admin);

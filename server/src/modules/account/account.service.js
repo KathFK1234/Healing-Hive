@@ -193,11 +193,13 @@ export async function deleteAccount(user) {
 
     // Events they host: upcoming ones are cancelled and everyone registered told
     const hosted = await Event.find({ host: id });
-    for (const event of hosted) {
-        const ends = new Date(event.eventDate.getTime() + (event.durationMinutes || 60) * 60 * 1000);
+    for (const { _id, eventDate, durationMinutes } of hosted) {
+        const ends = new Date(eventDate.getTime() + (durationMinutes || 60) * 60 * 1000);
         if (ends <= now) continue;
+        // As it was when it went, with anyone who has joined since it was read
+        const event = await Event.findOneAndDelete({ _id });
+        if (!event) continue;
         const people = await User.find({ _id: { $in: event.participants } }).select("fullName email");
-        await Event.deleteOne({ _id: event._id });
         people.forEach((person) => sendMail({
             to: person.email,
             subject: "A Healing Hive event was cancelled",
