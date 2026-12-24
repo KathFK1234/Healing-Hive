@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
+import { homePath } from '@/lib/roles';
 import { Button, Field, FormError } from '@/components/ui';
 import { AuthShell } from '@/components/AuthShell';
 import { PasswordInput } from '@/components/PasswordInput';
@@ -11,14 +12,15 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 const ResetPassword = () => {
   usePageTitle('Choose a new password');
   const { acceptSession } = useAuth();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const token = params.get('token');
   const [newPassword, setNewPassword] = useState('');
 
-  // On success the person is signed in, and the route guard takes them home.
   const mutation = useMutation({
     mutationFn: () => api.post('/auth/reset-password', { token, newPassword }),
-    onSuccess: acceptSession,
+    // It signs the person in, in place of whoever was signed in here
+    onSuccess: (session) => navigate(homePath(acceptSession(session)), { replace: true }),
   });
 
   return (

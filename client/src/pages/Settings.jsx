@@ -94,6 +94,7 @@ const SettingsPage = () => {
           <Field label="Current password">
             {(field) => <PasswordInput {...field} required autoComplete="current-password" value={passwords.currentPassword} onChange={(event) => setPasswords({ ...passwords, currentPassword: event.target.value })} />}
           </Field>
+          <p className="text-sm"><Link to="/forgot-password" className="font-semibold text-primary hover:underline">Forgot your password?</Link></p>
           <Field label="New password" hint="At least 8 characters.">
             {(field) => <PasswordInput {...field} required minLength={8} autoComplete="new-password" value={passwords.newPassword} onChange={(event) => setPasswords({ ...passwords, newPassword: event.target.value })} />}
           </Field>

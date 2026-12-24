@@ -58,10 +58,13 @@ const App = () => {
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/professionals/signup" element={<ProfessionalSignup />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/reset-password" element={<ResetPassword />} />
-            <Route path="/confirm-email" element={<ConfirmEmail />} />
           </Route>
+
+          {/* Signed in or not: these come from an email, or from having
+              forgotten the password while still signed in */}
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/confirm-email" element={<ConfirmEmail />} />
 
           <Route element={<Open />}>
             <Route path="/help" element={<Help />} />

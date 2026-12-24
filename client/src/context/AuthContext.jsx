@@ -51,6 +51,9 @@ export function AuthProvider({ children }) {
 
   const value = useMemo(() => {
     const accept = ({ token: newToken, user }) => {
+      // A link from an email can sign someone in over another person: nothing
+      // loaded for that person may be left for this one
+      if (token && queryClient.getQueryData(['me'])?._id !== user._id) queryClient.removeQueries();
       tokenStore.set(newToken);
       queryClient.setQueryData(['me'], user);
       setToken(newToken);
