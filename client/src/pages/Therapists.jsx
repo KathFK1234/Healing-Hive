@@ -48,12 +48,14 @@ const Therapists = () => {
     setSeenQ(filters.q);
     if (filters.q !== search.trim()) setSearch(filters.q);
   }
+  // Started again when a filter changes meanwhile, so the search is added to
+  // the address as it is by then and does not undo the filter.
   useEffect(() => {
-    if (search === filters.q) return undefined;
+    if (search.trim() === filters.q) return undefined;
     const timer = setTimeout(() => setFilter('q', search.trim()), 350);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search]);
+  }, [search, params]);
 
   const options = useQuery({ queryKey: ['professionals', 'filters'], queryFn: () => api.get('/professionals/filters'), staleTime: 10 * 60 * 1000 });
   const list = useQuery({
