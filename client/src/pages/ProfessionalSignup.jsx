@@ -95,7 +95,7 @@ const ProfessionalSignup = () => {
       )}
 
       {step === 1 && (
-        <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); setStep(2); }}>
+        <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); mutation.reset(); setStep(2); }}>
           <h2 className="text-xl">{isInstitution ? 'Who should we contact?' : 'Your account'}</h2>
           {mutation.error?.status === 409 && (
             <p role="alert" className="rounded-2xl bg-danger-soft px-5 py-4 font-semibold text-danger">
@@ -126,15 +126,18 @@ const ProfessionalSignup = () => {
         <CheckEmail email={account.email} message={mutation.data.message} onAgain={() => { mutation.reset(); setStep(1); }} />
       )}
 
-      {step === 2 && mutation.data?.status !== 'check-email' && (
-        <ProfessionalForm
-          key={type}
-          mode="apply"
-          type={type}
-          mutation={mutation}
-          submitLabel="Send application"
-          onBack={() => setStep(1)}
-        />
+      {/* Kept while another step shows, so going back loses nothing */}
+      {type && (
+        <div hidden={step !== 2 || mutation.data?.status === 'check-email'}>
+          <ProfessionalForm
+            key={type}
+            mode="apply"
+            type={type}
+            mutation={mutation}
+            submitLabel="Send application"
+            onBack={() => setStep(1)}
+          />
+        </div>
       )}
     </AuthShell>
   );
