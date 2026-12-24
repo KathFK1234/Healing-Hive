@@ -2,29 +2,13 @@
 // get parsed data back, or an ApiError with a message that is safe to show.
 import { errorForAnswer, errorForNoAnswer, isOutage } from './apiError';
 import { outage } from './outage';
+import { createTokenStore } from './tokenStore';
 
 // Where the API lives: another origin on GitHub Pages, this one in development
 export const API_ORIGIN = import.meta.env.VITE_API_URL || '';
 const BASE_URL = `${API_ORIGIN}/api/v1`;
-const TOKEN_KEY = 'hh-token';
 
-export const tokenStore = {
-  get() {
-    try {
-      return localStorage.getItem(TOKEN_KEY);
-    } catch {
-      return null;
-    }
-  },
-  set(token) {
-    try {
-      if (token) localStorage.setItem(TOKEN_KEY, token);
-      else localStorage.removeItem(TOKEN_KEY);
-    } catch {
-      // Private browsing can block storage. The session then lasts until reload.
-    }
-  },
-};
+export const tokenStore = createTokenStore(() => localStorage);
 
 // A server that takes the call and never answers would otherwise leave the
 // page waiting for ever, with no outage notice.
