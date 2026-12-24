@@ -10,6 +10,7 @@ import { ProfessionalForm } from '@/components/ProfessionalForm';
 import { CertificateFile, VerificationSteps } from '@/components/Verification';
 import { useAuth } from '@/context/AuthContext';
 import { RatingSummary } from '@/components/Stars';
+import { useClock } from '@/hooks/useClock';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { JoinButton, SessionActions, SessionCard } from './Sessions';
 import { IntakeNoteButton, useIntakeEnabled, useSharedIntake } from '@/components/IntakeNotes';
@@ -161,6 +162,8 @@ function Invitation({ profile }) {
 }
 
 function AssignedSessions() {
+  // Requests lapse, Join buttons appear and sessions end as time passes
+  useClock();
   const toast = useToast();
   const queryClient = useQueryClient();
   const { user } = useAuth();

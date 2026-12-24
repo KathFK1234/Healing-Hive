@@ -9,6 +9,7 @@ import { moodFor } from '@/lib/moods';
 import { isCurrent, canJoin } from '@/lib/sessions';
 import { Badge, Button, Card, Spinner } from '@/components/ui';
 import { MoodCheckIn } from '@/components/MoodCheckIn';
+import { useClock } from '@/hooks/useClock';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 const shortcuts = [
@@ -34,6 +35,8 @@ function streakOf(moods) {
 // what's next, one idea for today, and three ways to get support.
 const Home = () => {
   usePageTitle('Home');
+  // The next session and its Join button come and go with the time
+  useClock();
   const { user } = useAuth();
   const [checkingInAgain, setCheckingInAgain] = useState(false);
 

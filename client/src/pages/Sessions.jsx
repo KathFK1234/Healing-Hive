@@ -6,10 +6,13 @@ import { formatDateTime, formatMoney } from '@/lib/format';
 import { SESSION_STATUS, MODE_ICON, MODE_LABEL, isUpcoming, isCurrent, canJoin, displayStatus } from '@/lib/sessions';
 import { Avatar, Badge, Button, Card, Chip, EmptyState, Field, FormError, Modal, PageHeader, QueryState, Textarea, useToast } from '@/components/ui';
 import { Stars } from '@/components/Stars';
+import { useClock } from '@/hooks/useClock';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 const Sessions = () => {
   usePageTitle('My sessions');
+  // Join buttons, and which sessions are past, change with the time
+  useClock();
   const [tab, setTab] = useState('upcoming');
   const [cancelling, setCancelling] = useState(null);
   const [rating, setRating] = useState(null);
