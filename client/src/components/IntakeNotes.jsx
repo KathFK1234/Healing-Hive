@@ -73,7 +73,7 @@ function NoteCard({ note, onEdit, onShare, onDelete }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">From {note.from || 'your assistant'} · {formatDate(note.createdAt)}</p>
         {note.share
-          ? <Badge tone={note.share.ended ? 'neutral' : 'success'}>{note.share.ended ? 'Booking cancelled' : `Shared with ${note.share.therapist}`}</Badge>
+          ? <Badge tone={note.share.ended ? 'neutral' : 'primary'}>{note.share.ended ? 'Booking cancelled' : `Shared with ${note.share.therapist}`}</Badge>
           : <Badge>Draft: only you can see it</Badge>}
       </div>
       {note.unreadable
@@ -212,6 +212,7 @@ function Keys() {
     <div className="mt-6">
       <h3 className="font-semibold">Keys for your assistant</h3>
       <p className="mt-1 text-sm text-muted-foreground">A key lets an assistant write drafts here and nothing else: it can't read anything from Healing Hive.</p>
+      {keys.isError && <div className="mt-3"><FormError error={keys.error} /></div>}
       {(keys.data || []).length > 0 && (
         <ul className="mt-3 space-y-2">
           {keys.data.map((key) => (
