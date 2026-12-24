@@ -1,5 +1,6 @@
 import classNames from 'classnames';
 import { Star } from 'lucide-react';
+import { onRadioKeyDown, radioTabIndex } from '@/lib/radioKeys';
 
 // Shows a rating out of five. With `onChange` it becomes a control for giving one.
 export function Stars({ value = 0, onChange, size = 'sm' }) {
@@ -19,13 +20,14 @@ export function Stars({ value = 0, onChange, size = 'sm' }) {
     );
   }
   return (
-    <div role="radiogroup" aria-label="Your rating" className="inline-flex gap-1">
+    <div role="radiogroup" aria-label="Your rating" onKeyDown={onRadioKeyDown} className="inline-flex gap-1">
       {[1, 2, 3, 4, 5].map((position) => (
         <button
           key={position}
           type="button"
           role="radio"
           aria-checked={value === position}
+          tabIndex={radioTabIndex(value, value === position, position === 1)}
           aria-label={`${position} ${position === 1 ? 'star' : 'stars'}`}
           onClick={() => onChange(position)}
           className="rounded-lg p-1"

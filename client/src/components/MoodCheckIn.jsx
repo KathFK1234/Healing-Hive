@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import classNames from 'classnames';
 import { api } from '@/lib/api';
 import { MOODS, MOOD_TAGS } from '@/lib/moods';
+import { onRadioKeyDown, radioTabIndex } from '@/lib/radioKeys';
 import { Button, ChipGroup, Field, FormError, Textarea, useToast } from '@/components/ui';
 
 // One tap records how you feel. The note and tags are optional extras that only
@@ -29,13 +30,14 @@ export function MoodCheckIn({ onDone }) {
 
   return (
     <form onSubmit={(event) => { event.preventDefault(); save.mutate(); }} className="space-y-4">
-      <div role="radiogroup" aria-label="How are you feeling?" className="grid grid-cols-5 gap-2">
+      <div role="radiogroup" aria-label="How are you feeling?" onKeyDown={onRadioKeyDown} className="grid grid-cols-5 gap-2">
         {MOODS.map((mood) => (
           <button
             key={mood.score}
             type="button"
             role="radio"
             aria-checked={score === mood.score}
+            tabIndex={radioTabIndex(score, score === mood.score, mood === MOODS[0])}
             onClick={() => setScore(mood.score)}
             className={classNames(
               'flex flex-col items-center gap-1 rounded-xl border py-3 transition-colors',

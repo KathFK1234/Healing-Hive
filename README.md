@@ -159,6 +159,7 @@ To add a feature: create a folder in `server/src/modules/`, mount its routes in 
 - **Stopping the server loses nothing under way.** On SIGTERM (every deploy sends one) it finishes the requests it has, then waits for work done after an answer and for emails still being sent (`server/src/utils/afterAnswer.js`; `sendMail` counts itself). Work that a request doesn't wait for goes through `afterAnswer()`, so it is counted too.
 - **Times are East Africa Time** (UTC+3, no daylight saving) for working hours, slots and reminders.
 - **Colours come from design tokens** in `client/src/index.css`, with light and dark values. Use the Tailwind names (`bg-primary`, `text-muted-foreground`, `bg-honey-soft`), not hex values.
+- **Buttons that act as radio buttons use `client/src/lib/radioKeys.js`** (the mood check-in, star ratings): one Tab stop, arrow keys move and pick, as screen readers announce.
 - **A class passed to a shared component wins.** The components in `components/ui/` join classes with `cn()` (`client/src/lib/cn.js`, tailwind-merge), so `<Card className="p-0 sm:p-0">` really drops the card's padding; with plain joining, the stylesheet's order would decide. An icon-only button is `<Button size="icon" aria-label="...">`.
 
 ## Not built yet
