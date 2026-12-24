@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import mongoose from "mongoose";
 import "./setup.js";
 
 const { errorHandler } = await import("../src/middleware/error.js");
@@ -27,6 +28,21 @@ test("an invalid value names its field", () => {
     assert.equal(res.code, 400);
     assert.equal(res.body.error.message, "The page given is not valid");
     assert.deepEqual(res.body.error.details, [{ field: "page", message: "Not a valid value" }]);
+});
+
+test("saving what another request just deleted says so, not that the server failed", async () => {
+    // The error mongoose really gives, so a renamed one is noticed
+    const gone = await new Promise((resolve) => {
+        const Thing = mongoose.model("ErrorsTestThing", new mongoose.Schema({ name: String }));
+        const thing = Thing.hydrate({ _id: new mongoose.Types.ObjectId(), name: "before" });
+        thing.name = "after";
+        Thing.collection.updateOne = async () => ({ acknowledged: true, matchedCount: 0, modifiedCount: 0 });
+        Thing.collection.findOne = async () => null;
+        thing.save().then(() => resolve(null), resolve);
+    });
+    const res = handle(gone);
+    assert.equal(res.code, 404);
+    assert.match(res.body.error.message, /just deleted/);
 });
 
 test("an unexpected error gives a reference but no internals", () => {

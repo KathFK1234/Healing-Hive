@@ -30,6 +30,9 @@ export function errorHandler(err, req, res, next) {
         error = ApiError.badRequest(details[0]?.message || "Invalid data", details);
     } else if (err?.name === "CastError") {
         error = ApiError.badRequest(`The ${err.path} given is not valid`, [{ field: err.path, message: "Not a valid value" }]);
+    } else if (err?.name === "DocumentNotFoundError") {
+        // Deleted by another request between being read and saved here
+        error = new ApiError(404, "NOT_FOUND", "This was just deleted, so your change could not be saved");
     } else if (err?.code === 11000) {
         const field = Object.keys(err.keyPattern || err.keyValue || {})[0];
         error = ApiError.conflict(duplicateMessages[field] || "This was already saved, so it was not added again");
