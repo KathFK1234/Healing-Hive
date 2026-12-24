@@ -166,9 +166,9 @@ export function ProfessionalForm({ profile, mode, type, mutation, submitLabel, o
                   </label>
                   {entry.on ? (
                     <div className="flex w-full items-center gap-1.5 sm:w-auto sm:gap-2">
-                      <Input type="time" aria-label={`${DAY_NAMES[entry.day]} start`} className={phoneTime} value={entry.start} onChange={(event) => setHours(entry.day, { start: event.target.value })} />
+                      <Input type="time" required aria-label={`${DAY_NAMES[entry.day]} start`} className={phoneTime} value={entry.start} onChange={(event) => setHours(entry.day, { start: event.target.value })} />
                       <span className="text-muted-foreground">to</span>
-                      <Input type="time" aria-label={`${DAY_NAMES[entry.day]} end`} className={phoneTime} value={entry.end} onChange={(event) => setHours(entry.day, { end: event.target.value })} />
+                      <Input type="time" required aria-label={`${DAY_NAMES[entry.day]} end`} className={phoneTime} value={entry.end} onChange={(event) => setHours(entry.day, { end: event.target.value })} />
                     </div>
                   ) : (
                     <span className="text-muted-foreground">Not available</span>
